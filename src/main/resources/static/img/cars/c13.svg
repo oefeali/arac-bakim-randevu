@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 240" role="img" aria-label="Araç çizimi">
+  <defs><linearGradient id="bgc13" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fcf2e8"/><stop offset="1" stop-color="#f7ddc3"/></linearGradient></defs>
+  <rect width="400" height="240" fill="url(#bgc13)"/>
+  <rect y="196" width="400" height="44" fill="#f9e5d1"/>
+  <ellipse cx="200" cy="198" rx="176" ry="9" fill="#000" opacity=".16"/>
+  <g transform="translate(200 128) scale(1.12) translate(-202 -125)">
+  <defs>
+    <linearGradient id="bc13" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e9a05a"/><stop offset="1" stop-color="#9d5612"/></linearGradient>
+    <linearGradient id="gc13" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e9f3fa"/><stop offset="1" stop-color="#aecbdc"/></linearGradient>
+  </defs>
+  <path d="M44 150C44 138 52 132 66 130L112 126C136 122 150 104 172 94C188 88 206 86 224 88C252 92 272 110 290 124L338 130C354 134 360 142 360 152L360 162L44 162Z" fill="url(#bc13)"/>
+  <path d="M60 154L346 154L346 162L60 162Z" fill="#65370c" opacity=".55"/>
+  <path d="M152 120C166 106 180 98 198 96L222 96C242 98 258 110 270 122L152 122Z" fill="url(#gc13)"/>
+  <path d="M210 118L210 156" stroke="#9d5612" stroke-width="1.6" opacity=".55" fill="none"/>
+  <rect x="218" y="124" width="16" height="3.2" rx="1.6" fill="#9d5612" opacity=".6"/>
+  <path d="M270 118L282 122L268 124Z" fill="#9d5612"/>
+  <path d="M340 132L355 137L355 144L338 142Z" fill="#fff4c2"/>
+  <path d="M44 138L54 136L54 148L44 150Z" fill="#d63a3a"/>
+  <path d="M70 134C140 128 250 128 336 134" stroke="#fff" stroke-opacity=".28" stroke-width="2" fill="none" stroke-linecap="round"/>
+  <circle cx="108" cy="160" r="30" fill="#0f1217"/><circle cx="108" cy="160" r="25" fill="#1b1f26"/><circle cx="108" cy="160" r="14" fill="#cfd5dc"/><circle cx="108" cy="160" r="14" fill="none" stroke="#8b939c" stroke-width="2"/><circle cx="108" cy="160" r="5" fill="#59616b"/><circle cx="292" cy="160" r="30" fill="#0f1217"/><circle cx="292" cy="160" r="25" fill="#1b1f26"/><circle cx="292" cy="160" r="14" fill="#cfd5dc"/><circle cx="292" cy="160" r="14" fill="none" stroke="#8b939c" stroke-width="2"/><circle cx="292" cy="160" r="5" fill="#59616b"/></g>
+</svg>

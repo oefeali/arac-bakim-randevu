@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 240" role="img" aria-label="Araç çizimi">
+  <defs><linearGradient id="bgc04" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e8e9e9"/><stop offset="1" stop-color="#c4c5c7"/></linearGradient></defs>
+  <rect width="400" height="240" fill="url(#bgc04)"/>
+  <rect y="196" width="400" height="44" fill="#d2d2d4"/>
+  <ellipse cx="200" cy="198" rx="176" ry="9" fill="#000" opacity=".16"/>
+  <g transform="translate(200 128) scale(1.12) translate(-202 -125)">
+  <defs>
+    <linearGradient id="bc04" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5c5e63"/><stop offset="1" stop-color="#14161b"/></linearGradient>
+    <linearGradient id="gc04" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e9f3fa"/><stop offset="1" stop-color="#aecbdc"/></linearGradient>
+  </defs>
+  <path d="M48 146C48 130 54 124 66 122L98 120L104 82C106 70 114 64 128 64L238 64C262 64 280 82 296 116L334 124C350 128 356 136 356 150L356 162L48 162Z" fill="url(#bc04)"/>
+  <path d="M60 154L346 154L346 162L60 162Z" fill="#0d0e11" opacity=".55"/>
+  <path d="M112 112L116 76C117 72 120 70 126 70L170 70L170 112Z" fill="url(#gc04)"/><path d="M178 70L232 70L232 112L178 112Z" fill="url(#gc04)"/><path d="M240 70C258 72 270 86 284 112L240 112Z" fill="url(#gc04)"/>
+  <path d="M174 118L174 156" stroke="#14161b" stroke-width="1.6" opacity=".55" fill="none"/>
+  <rect x="182" y="124" width="16" height="3.2" rx="1.6" fill="#14161b" opacity=".6"/>
+  <path d="M284 110L297 115L283 117Z" fill="#14161b"/>
+  <path d="M338 126L352 131L352 139L336 137Z" fill="#fff4c2"/>
+  <path d="M48 132L57 130L57 146L48 148Z" fill="#d63a3a"/>
+  <path d="M70 134C140 128 250 128 336 134" stroke="#fff" stroke-opacity=".28" stroke-width="2" fill="none" stroke-linecap="round"/>
+  <circle cx="108" cy="158" r="32" fill="#0f1217"/><circle cx="108" cy="158" r="27" fill="#1b1f26"/><circle cx="108" cy="158" r="16" fill="#cfd5dc"/><circle cx="108" cy="158" r="16" fill="none" stroke="#8b939c" stroke-width="2"/><circle cx="108" cy="158" r="5" fill="#59616b"/><circle cx="292" cy="158" r="32" fill="#0f1217"/><circle cx="292" cy="158" r="27" fill="#1b1f26"/><circle cx="292" cy="158" r="16" fill="#cfd5dc"/><circle cx="292" cy="158" r="16" fill="none" stroke="#8b939c" stroke-width="2"/><circle cx="292" cy="158" r="5" fill="#59616b"/></g>
+</svg>
