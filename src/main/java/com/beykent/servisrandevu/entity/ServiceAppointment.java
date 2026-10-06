@@ -1,0 +1,77 @@
+package com.beykent.servisrandevu.entity;
+
+import com.beykent.servisrandevu.enums.AppointmentStatus;
+import com.beykent.servisrandevu.enums.ServiceType;
+import jakarta.persistence.*;
+import lombok.*;
+import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.UpdateTimestamp;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+
+/**
+ * Servis randevusu varligi (sistemin merkezi varligi).
+ *
+ * <p>Iliskiler:
+ * <ul>
+ *     <li>{@link Vehicle} (N-1, zorunlu) - randevunun hangi araca ait oldugu</li>
+ *     <li>{@link Mechanic} (N-1, opsiyonel) - atanan usta</li>
+ * </ul>
+ *
+ * <p>{@code serviceType} ve {@code status} enum'lari {@code STRING} olarak
+ * saklanir; bu sayede DB'deki degerler okunabilir ve enum sirasindan bagimsizdir.
+ */
+@Entity
+@Table(name = "service_appointments")
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
+public class ServiceAppointment {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(name = "appointment_date", nullable = false)
+    private LocalDateTime appointmentDate;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "service_type", nullable = false, length = 30)
+    private ServiceType serviceType;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private AppointmentStatus status;
+
+    @Column(length = 500)
+    private String description;
+
+    /** Tahmini ucret. Para birimi icin ondalik hassasiyet onemli oldugundan BigDecimal. */
+    @Column(name = "estimated_cost", precision = 10, scale = 2)
+    private BigDecimal estimatedCost;
+
+    /** Yoneticinin musteriye gorunen notu (or. "Parca siparis edildi"). */
+    @Column(name = "admin_note", length = 500)
+    private String adminNote;
+
+    /** Kayit zamani (eski kayitlarda null olabilir). */
+    @CreationTimestamp
+    @Column(name = "created_at", updatable = false)
+    private LocalDateTime createdAt;
+
+    @UpdateTimestamp
+    @Column(name = "updated_at")
+    private LocalDateTime updatedAt;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "vehicle_id", nullable = false)
+    private Vehicle vehicle;
+
+    /** Atanan usta opsiyoneldir (randevu olusturulurken bos birakilabilir). */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "mechanic_id")
+    private Mechanic mechanic;
+}
