@@ -1,5 +1,8 @@
 version: 2
 updates:
+  # Java bağımlılıkları: yama ve minör sürümler otomatik önerilir.
+  # MAJOR sürümler (ör. Spring Boot 3 -> 4, Jackson 2 -> 3) uygulama kodu ve pom.xml'deki sabitlemelerle birlikte
+  # elle taşınmalıdır; Dependabot'un tek başına açtığı PR derlenmez, bu yüzden yok sayılır.
   - package-ecosystem: maven
     directory: "/"
     schedule:
@@ -7,11 +10,20 @@ updates:
     groups:
       java-dependencies:
         patterns: ["*"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: github-actions
     directory: "/"
     schedule:
       interval: monthly
+  # Docker: derleme/çalışma imajları projenin hedeflediği Java 17 LTS'te kalır (Dockerfile, pom.xml `java.version`).
+  # `17-jre` / `3.9-eclipse-temurin-17` kayan etiketlerdir (yeniden derlemede yamalar kendiliğinden gelir); Java'yı yükseltmek
+  # bilinçli bir karardır, bu yüzden Dependabot'un imaj sürümü atlamaları (17 -> 25/26) yok sayılır.
   - package-ecosystem: docker
     directory: "/"
     schedule:
       interval: monthly
+    ignore:
+      - dependency-name: "eclipse-temurin"
+      - dependency-name: "maven"
