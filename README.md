@@ -7,7 +7,7 @@
 **A role-based car-service booking system.** Customers book and track service appointments online;
 the shop's admin approves requests, assigns mechanics and runs the day from a management panel.
 
-[![CI](https://github.com/manisaedi999-blip/arac-bakim-randevu/actions/workflows/ci.yml/badge.svg)](https://github.com/manisaedi999-blip/arac-bakim-randevu/actions/workflows/ci.yml)
+[![CI](https://github.com/oefeali/arac-bakim-randevu/actions/workflows/ci.yml/badge.svg)](https://github.com/oefeali/arac-bakim-randevu/actions/workflows/ci.yml)
 ![Java 17](https://img.shields.io/badge/Java-17-orange)
 ![Spring Boot 3.5](https://img.shields.io/badge/Spring%20Boot-3.5-6db33f)
 ![Spring Security](https://img.shields.io/badge/Spring%20Security-JWT-6db33f)
