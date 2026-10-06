@@ -17,7 +17,7 @@ jobs:
     name: Build, test & coverage (JDK 17)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: JDK 17 kurulumu
         uses: actions/setup-java@v6
@@ -57,7 +57,7 @@ jobs:
     runs-on: ubuntu-latest
     needs: build-and-test
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: İmajı derle
         run: docker build -t autoservis:ci .
