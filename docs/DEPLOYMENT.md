@@ -47,8 +47,8 @@ sürer (Spring Boot soğuk başlangıcı); bellek 512 MB'tır (`JAVA_OPTS` buna 
 aylık ücretsiz çalışma saati sınırı vardır. Gerçek kullanım için `mysql` profili + yönetilen MySQL + ücretli plan kullanın.
 
 **İstemci IP'si (Render):** `render.yaml` `TRUSTED_PROXIES=1` verir: istemci adresi `X-Forwarded-For` başlığının **en sağındaki** değerdir (yalnızca en yakın
-vekilin yazabildiği). Bu, Render'ın vekil zincirinde kardeş projede (Sahne Arkası) ölçülerek doğrulanmıştı; bu uygulama için de
-[SECURITY_AUDIT.md](SECURITY_AUDIT.md)'deki deneyi çalıştırmanız önerilir. Sayı gerçekten küçükse yalnızca aynı vekilin arkasındaki kullanıcılar sınırları paylaşır;
+vekilin yazabildiği). Bu, Render'ın vekil zincirinde hem kardeş projede (Sahne Arkası) hem de bu uygulamanın canlı dağıtımında (2026-10-06) ölçülerek doğrulandı:
+aynı e-postaya her istekte farklı `X-Forwarded-For` ile yanlış parola gönderildiğinde 6. denemede `429` alındı ([SECURITY_AUDIT.md](SECURITY_AUDIT.md)). Sayı gerçekten küçükse yalnızca aynı vekilin arkasındaki kullanıcılar sınırları paylaşır;
 büyükse sahte başlığa güvenilir — bu yüzden artırmayın.
 
 ## 3. Docker + MySQL

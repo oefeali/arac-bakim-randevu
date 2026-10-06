@@ -94,8 +94,8 @@ hesaplar etkilenmez; `demo` profilinde `/h2-console` `200` dönmez ve misafir ya
 - **Demo: misafirler paylaşılan kapasiteyi geçici olarak doldurabilir.** Kotalar tek misafiri sınırlar; çok sayıda IP'den toplam 150 misafir × 4 randevu aynı saatleri
   tutabilir. Etkisi, demonun 6 saatlik temizliğine kadar sürer ve veri zararı yoktur; saldırı sürerse `GUEST_LOGIN_ENABLED=false` ile kapatılır.
 - **Demoda kayıt da açıktır** (IP başına saatte 20 hesap, bellek içi veritabanı). Ziyaretçilere gerçek kişisel veri girmemeleri söylenmelidir.
-- **Render'da `TRUSTED_PROXIES=1`**, kardeş projede (Sahne Arkası) canlı ölçümle doğrulanmış bir değerdir; bu uygulamada da aşağıdaki deneyle doğrulayın.
-  Hız sınırı sayaçları bellek içidir: yeniden başlatmada sıfırlanır.
+- **Render'da `TRUSTED_PROXIES=1`** canlıda doğrulandı (2026-10-06, `https://autoservis-randevu.onrender.com`): aşağıdaki deneyde 8 denemenin sonucu `401 401 401 401 401 429 429 429`
+  oldu — sahte `X-Forwarded-For` kilidi aşmadı. Hız sınırı sayaçları bellek içidir: yeniden başlatmada sıfırlanır.
 - **MySQL profili ve Docker bu ortamda çalıştırılıp doğrulanmadı** (Docker/MySQL kurulu değildi).
 - **Şema yönetimi `ddl-auto=update`:** sürümlü migration (Flyway) yok; üretimde şema değişikliklerini elle gözden geçirin ve yedek alın.
 - **Bağımlılık sabitlemeleri** (`pom.xml` içindeki `tomcat.version` vb.) Spring Boot kendi sürümünü güncelleyince kaldırılmalıdır.
