@@ -15,7 +15,12 @@ the shop's admin approves requests, assigns mechanics and runs the day from a ma
 ![Coverage](https://img.shields.io/badge/coverage-95%25-brightgreen)
 ![License MIT](https://img.shields.io/badge/license-MIT-blue)
 
-🇹🇷 [Türkçe README](README.tr.md) · [**Try it live**](#live-demo) · [Deploy on Render](#live-demo)
+🇹🇷 [Türkçe README](README.tr.md)
+
+### 🚗 [**Live demo → autoservis-randevu.onrender.com**](https://autoservis-randevu.onrender.com)
+
+Press **‘Misafir olarak dene’** (*try as guest*) — no sign-up, no password; you get your own temporary customer account.
+<sub>Free hosting: after a quiet period the first load can take about a minute while the server wakes up.</sub>
 
 <img src="docs/screenshots/02-yonetici-panel.png" alt="Admin dashboard" width="860">
 
@@ -45,9 +50,7 @@ The project ships a **public demo mode** so a visitor can try it without registe
 Guests are **customers only — there is no admin access** (every admin endpoint answers `403`). File upload, password change and account
 deletion are closed for guests, and per-guest quotas (vehicles, active appointments) plus per-IP limits keep the demo usable for everyone.
 
-> **Deploy your own in one click:** *New → Blueprint* on [Render](https://render.com) and pick this repository — [`render.yaml`](render.yaml) does
-> the rest (free plan, random `JWT_SECRET`, no known passwords). The first request after an idle period takes about a minute (free-tier cold
-> start) and data lives in memory, so every restart begins from clean sample data. Details and the security notes: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+Run it yourself or deploy your own copy (Render blueprint included): [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## Screenshots
 

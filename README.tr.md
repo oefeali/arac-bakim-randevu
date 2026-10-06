@@ -15,7 +15,12 @@ servis yöneticisi talepleri onaylar, usta atar ve günü bir yönetim panelinde
 ![Kapsam](https://img.shields.io/badge/kapsam-95%25-brightgreen)
 ![Lisans MIT](https://img.shields.io/badge/lisans-MIT-blue)
 
-🇬🇧 [English README](README.md) · [**Canlı dene**](#canlı-demo) · [Render'a kur](#canlı-demo)
+🇬🇧 [English README](README.md)
+
+### 🚗 [**Canlı demo → autoservis-randevu.onrender.com**](https://autoservis-randevu.onrender.com)
+
+**‘Misafir olarak dene’** düğmesine basın — kayıt ve parola yok; size özel geçici bir müşteri hesabı açılır.
+<sub>Ücretsiz barındırma: boşta kaldıktan sonra ilk yükleme sunucu uyanırken yaklaşık bir dakika sürebilir.</sub>
 
 <img src="docs/screenshots/02-yonetici-panel.png" alt="Yönetici paneli" width="860">
 
@@ -45,9 +50,7 @@ Proje, ziyaretçinin kayıt olmadan deneyebilmesi için **herkese açık demo mo
 Misafirler **yalnızca müşteridir — yönetici erişimi yoktur** (her yönetici uç noktası `403` döner). Dosya yükleme, parola değiştirme ve hesap silme
 misafire kapalıdır; misafir başına kotalar (araç, aktif randevu) ve IP başına sınırlar demoyu herkes için kullanılabilir tutar.
 
-> **Kendi demonuzu tek tıkla yayınlayın:** [Render](https://render.com) üzerinde *New → Blueprint* ile bu depoyu seçin — gerisini [`render.yaml`](render.yaml)
-> yapar (ücretsiz plan, rastgele `JWT_SECRET`, bilinen parola yok). Boşta kaldıktan sonraki ilk istek yaklaşık bir dakika sürer (ücretsiz plan soğuk
-> başlangıcı) ve veri bellektedir; her yeniden başlatmada temiz örnek veriyle açılır. Ayrıntılar ve güvenlik notları: [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+Kendiniz çalıştırabilir ya da kendi kopyanızı yayınlayabilirsiniz (Render blueprint'i dâhil): [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 
 ## Ekran görüntüleri
 
