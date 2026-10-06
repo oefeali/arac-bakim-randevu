@@ -1,0 +1,974 @@
+{
+    "info":  {
+                 "name":  "AutoServis API",
+                 "description":  "Rol tabanli (ADMIN / CUSTOMER) Arac Servis Randevu API. Once \"Auth\" klasorunden bir Giris istegi calistirin; jeton koleksiyon degiskenine otomatik yazilir. [Yonetici] etiketli istekler musteri jetonuyla 403 doner.",
+                 "schema":  "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+             },
+    "auth":  {
+                 "bearer":  [
+                                {
+                                    "key":  "token",
+                                    "type":  "string",
+                                    "value":  "{{token}}"
+                                }
+                            ],
+                 "type":  "bearer"
+             },
+    "variable":  [
+                     {
+                         "key":  "baseUrl",
+                         "value":  "http://localhost:8080"
+                     },
+                     {
+                         "key":  "token",
+                         "value":  ""
+                     }
+                 ],
+    "item":  [
+                 {
+                     "name":  "Auth",
+                     "item":  [
+                                  {
+                                      "name":  "Giris - yonetici",
+                                      "request":  {
+                                                      "method":  "POST",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  {
+                                                                  "host":  [
+                                                                               "{{baseUrl}}"
+                                                                           ],
+                                                                  "raw":  "{{baseUrl}}/api/v1/auth/login",
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "v1",
+                                                                               "auth",
+                                                                               "login"
+                                                                           ]
+                                                              },
+                                                      "body":  {
+                                                                   "raw":  "{\r\n    \"password\":  \"Admin123!\",\r\n    \"email\":  \"admin@autoservis.com\"\r\n}",
+                                                                   "options":  {
+                                                                                   "raw":  {
+                                                                                               "language":  "json"
+                                                                                           }
+                                                                               },
+                                                                   "mode":  "raw"
+                                                               },
+                                                      "auth":  {
+                                                                   "type":  "noauth"
+                                                               },
+                                                      "description":  "Demo yonetici (yalnizca h2 gelistirme profili). Jeton otomatik kaydedilir."
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "script":  {
+                                                                       "exec":  [
+                                                                                    "const j = pm.response.json();",
+                                                                                    "pm.collectionVariables.set(\u0027token\u0027, j.token);",
+                                                                                    "pm.test(\u0027token alindi\u0027, () =\u003e pm.expect(j.token).to.be.a(\u0027string\u0027));"
+                                                                                ],
+                                                                       "type":  "text/javascript"
+                                                                   },
+                                                        "listen":  "test"
+                                                    }
+                                                ]
+                                  },
+                                  {
+                                      "name":  "Giris - musteri (Ahmet)",
+                                      "request":  {
+                                                      "method":  "POST",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  {
+                                                                  "host":  [
+                                                                               "{{baseUrl}}"
+                                                                           ],
+                                                                  "raw":  "{{baseUrl}}/api/v1/auth/login",
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "v1",
+                                                                               "auth",
+                                                                               "login"
+                                                                           ]
+                                                              },
+                                                      "body":  {
+                                                                   "raw":  "{\r\n    \"password\":  \"Musteri123!\",\r\n    \"email\":  \"ahmet.yilmaz@example.com\"\r\n}",
+                                                                   "options":  {
+                                                                                   "raw":  {
+                                                                                               "language":  "json"
+                                                                                           }
+                                                                               },
+                                                                   "mode":  "raw"
+                                                               },
+                                                      "auth":  {
+                                                                   "type":  "noauth"
+                                                               },
+                                                      "description":  "Demo musteri. Jeton otomatik kaydedilir."
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "script":  {
+                                                                       "exec":  [
+                                                                                    "const j = pm.response.json();",
+                                                                                    "pm.collectionVariables.set(\u0027token\u0027, j.token);",
+                                                                                    "pm.test(\u0027token alindi\u0027, () =\u003e pm.expect(j.token).to.be.a(\u0027string\u0027));"
+                                                                                ],
+                                                                       "type":  "text/javascript"
+                                                                   },
+                                                        "listen":  "test"
+                                                    }
+                                                ]
+                                  },
+                                  {
+                                      "name":  "Kayit ol (yeni musteri)",
+                                      "request":  {
+                                                      "method":  "POST",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  {
+                                                                  "host":  [
+                                                                               "{{baseUrl}}"
+                                                                           ],
+                                                                  "raw":  "{{baseUrl}}/api/v1/auth/register",
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "v1",
+                                                                               "auth",
+                                                                               "register"
+                                                                           ]
+                                                              },
+                                                      "body":  {
+                                                                   "raw":  "{\r\n    \"phone\":  \"5301234567\",\r\n    \"lastName\":  \"Aydin\",\r\n    \"password\":  \"Sifre1234\",\r\n    \"email\":  \"zeynep@example.com\",\r\n    \"firstName\":  \"Zeynep\",\r\n    \"address\":  \"Bornova, Izmir\"\r\n}",
+                                                                   "options":  {
+                                                                                   "raw":  {
+                                                                                               "language":  "json"
+                                                                                           }
+                                                                               },
+                                                                   "mode":  "raw"
+                                                               },
+                                                      "auth":  {
+                                                                   "type":  "noauth"
+                                                               }
+                                                  },
+                                      "event":  [
+                                                    {
+                                                        "script":  {
+                                                                       "exec":  [
+                                                                                    "const j = pm.response.json();",
+                                                                                    "pm.collectionVariables.set(\u0027token\u0027, j.token);",
+                                                                                    "pm.test(\u0027token alindi\u0027, () =\u003e pm.expect(j.token).to.be.a(\u0027string\u0027));"
+                                                                                ],
+                                                                       "type":  "text/javascript"
+                                                                   },
+                                                        "listen":  "test"
+                                                    }
+                                                ]
+                                  },
+                                  {
+                                      "name":  "Ben kimim",
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "header":  [
+
+                                                                 ],
+                                                      "url":  {
+                                                                  "host":  [
+                                                                               "{{baseUrl}}"
+                                                                           ],
+                                                                  "raw":  "{{baseUrl}}/api/v1/auth/me",
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "v1",
+                                                                               "auth",
+                                                                               "me"
+                                                                           ]
+                                                              }
+                                                  }
+                                  },
+                                  {
+                                      "name":  "Profili guncelle (musteri)",
+                                      "request":  {
+                                                      "method":  "PUT",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  {
+                                                                  "host":  [
+                                                                               "{{baseUrl}}"
+                                                                           ],
+                                                                  "raw":  "{{baseUrl}}/api/v1/auth/me",
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "v1",
+                                                                               "auth",
+                                                                               "me"
+                                                                           ]
+                                                              },
+                                                      "body":  {
+                                                                   "raw":  "{\r\n    \"address\":  \"Izmir\",\r\n    \"firstName\":  \"Zeynep\",\r\n    \"phone\":  \"5301234567\",\r\n    \"lastName\":  \"Aydin\"\r\n}",
+                                                                   "options":  {
+                                                                                   "raw":  {
+                                                                                               "language":  "json"
+                                                                                           }
+                                                                               },
+                                                                   "mode":  "raw"
+                                                               }
+                                                  }
+                                  },
+                                  {
+                                      "name":  "Parola degistir",
+                                      "request":  {
+                                                      "method":  "POST",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  {
+                                                                  "host":  [
+                                                                               "{{baseUrl}}"
+                                                                           ],
+                                                                  "raw":  "{{baseUrl}}/api/v1/auth/password",
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "v1",
+                                                                               "auth",
+                                                                               "password"
+                                                                           ]
+                                                              },
+                                                      "body":  {
+                                                                   "raw":  "{\r\n    \"currentPassword\":  \"Sifre1234\",\r\n    \"newPassword\":  \"YeniSifre99\"\r\n}",
+                                                                   "options":  {
+                                                                                   "raw":  {
+                                                                                               "language":  "json"
+                                                                                           }
+                                                                               },
+                                                                   "mode":  "raw"
+                                                               }
+                                                  }
+                                  }
+                              ]
+                 },
+                 {
+                     "name":  "Randevular",
+                     "item":  [
+                                  {
+                                      "name":  "Randevulari listele (kapsam role gore)",
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "header":  [
+
+                                                                 ],
+                                                      "url":  {
+                                                                  "query":  [
+                                                                                {
+                                                                                    "key":  "status",
+                                                                                    "value":  "BEKLEMEDE"
+                                                                                },
+                                                                                {
+                                                                                    "key":  "q",
+                                                                                    "value":  ""
+                                                                                },
+                                                                                {
+                                                                                    "key":  "page",
+                                                                                    "value":  "0"
+                                                                                },
+                                                                                {
+                                                                                    "key":  "size",
+                                                                                    "value":  "10"
+                                                                                },
+                                                                                {
+                                                                                    "key":  "sort",
+                                                                                    "value":  "appointmentDate,asc"
+                                                                                }
+                                                                            ],
+                                                                  "host":  [
+                                                                               "{{baseUrl}}"
+                                                                           ],
+                                                                  "raw":  "{{baseUrl}}/api/v1/appointments?status=BEKLEMEDE\u0026q=\u0026page=0\u0026size=10\u0026sort=appointmentDate,asc",
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "v1",
+                                                                               "appointments"
+                                                                           ]
+                                                              }
+                                                  }
+                                  },
+                                  {
+                                      "name":  "Saat dilimleri ve doluluk",
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "header":  [
+
+                                                                 ],
+                                                      "url":  {
+                                                                  "query":  [
+                                                                                {
+                                                                                    "key":  "date",
+                                                                                    "value":  "2026-12-01"
+                                                                                },
+                                                                                {
+                                                                                    "key":  "vehicleId",
+                                                                                    "value":  "1"
+                                                                                }
+                                                                            ],
+                                                                  "host":  [
+                                                                               "{{baseUrl}}"
+                                                                           ],
+                                                                  "raw":  "{{baseUrl}}/api/v1/appointments/slots?date=2026-12-01\u0026vehicleId=1",
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "v1",
+                                                                               "appointments",
+                                                                               "slots"
+                                                                           ]
+                                                              }
+                                                  }
+                                  },
+                                  {
+                                      "name":  "Randevu olustur",
+                                      "request":  {
+                                                      "method":  "POST",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  {
+                                                                  "host":  [
+                                                                               "{{baseUrl}}"
+                                                                           ],
+                                                                  "raw":  "{{baseUrl}}/api/v1/appointments",
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "v1",
+                                                                               "appointments"
+                                                                           ]
+                                                              },
+                                                      "body":  {
+                                                                   "raw":  "{\r\n    \"serviceType\":  \"PERIYODIK_BAKIM\",\r\n    \"description\":  \"Yag ve filtre degisimi\",\r\n    \"appointmentDate\":  \"2026-12-01T10:00:00\",\r\n    \"vehicleId\":  1\r\n}",
+                                                                   "options":  {
+                                                                                   "raw":  {
+                                                                                               "language":  "json"
+                                                                                           }
+                                                                               },
+                                                                   "mode":  "raw"
+                                                               }
+                                                  }
+                                  },
+                                  {
+                                      "name":  "Randevu getir",
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "header":  [
+
+                                                                 ],
+                                                      "url":  {
+                                                                  "host":  [
+                                                                               "{{baseUrl}}"
+                                                                           ],
+                                                                  "raw":  "{{baseUrl}}/api/v1/appointments/1",
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "v1",
+                                                                               "appointments",
+                                                                               "1"
+                                                                           ]
+                                                              }
+                                                  }
+                                  },
+                                  {
+                                      "name":  "Randevu guncelle (yalniz BEKLEMEDE)",
+                                      "request":  {
+                                                      "method":  "PUT",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  {
+                                                                  "host":  [
+                                                                               "{{baseUrl}}"
+                                                                           ],
+                                                                  "raw":  "{{baseUrl}}/api/v1/appointments/1",
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "v1",
+                                                                               "appointments",
+                                                                               "1"
+                                                                           ]
+                                                              },
+                                                      "body":  {
+                                                                   "raw":  "{\r\n    \"serviceType\":  \"ARIZA\",\r\n    \"description\":  \"Guncel aciklama\",\r\n    \"appointmentDate\":  \"2026-12-01T11:00:00\",\r\n    \"vehicleId\":  1\r\n}",
+                                                                   "options":  {
+                                                                                   "raw":  {
+                                                                                               "language":  "json"
+                                                                                           }
+                                                                               },
+                                                                   "mode":  "raw"
+                                                               }
+                                                  }
+                                  },
+                                  {
+                                      "name":  "Durum: iptal (musteri de yapabilir)",
+                                      "request":  {
+                                                      "method":  "PATCH",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  {
+                                                                  "host":  [
+                                                                               "{{baseUrl}}"
+                                                                           ],
+                                                                  "raw":  "{{baseUrl}}/api/v1/appointments/1/status",
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "v1",
+                                                                               "appointments",
+                                                                               "1",
+                                                                               "status"
+                                                                           ]
+                                                              },
+                                                      "body":  {
+                                                                   "raw":  "{\r\n    \"status\":  \"IPTAL\"\r\n}",
+                                                                   "options":  {
+                                                                                   "raw":  {
+                                                                                               "language":  "json"
+                                                                                           }
+                                                                               },
+                                                                   "mode":  "raw"
+                                                               }
+                                                  }
+                                  },
+                                  {
+                                      "name":  "[Yonetici] Onayla + usta + ucret + not",
+                                      "request":  {
+                                                      "method":  "PATCH",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  {
+                                                                  "host":  [
+                                                                               "{{baseUrl}}"
+                                                                           ],
+                                                                  "raw":  "{{baseUrl}}/api/v1/appointments/1/status",
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "v1",
+                                                                               "appointments",
+                                                                               "1",
+                                                                               "status"
+                                                                           ]
+                                                              },
+                                                      "body":  {
+                                                                   "raw":  "{\r\n    \"status\":  \"ONAYLANDI\",\r\n    \"estimatedCost\":  3200,\r\n    \"mechanicId\":  1,\r\n    \"adminNote\":  \"Parca hazir\"\r\n}",
+                                                                   "options":  {
+                                                                                   "raw":  {
+                                                                                               "language":  "json"
+                                                                                           }
+                                                                               },
+                                                                   "mode":  "raw"
+                                                               }
+                                                  }
+                                  },
+                                  {
+                                      "name":  "[Yonetici] Usta / ucret / not guncelle",
+                                      "request":  {
+                                                      "method":  "PATCH",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  {
+                                                                  "host":  [
+                                                                               "{{baseUrl}}"
+                                                                           ],
+                                                                  "raw":  "{{baseUrl}}/api/v1/appointments/1/manage",
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "v1",
+                                                                               "appointments",
+                                                                               "1",
+                                                                               "manage"
+                                                                           ]
+                                                              },
+                                                      "body":  {
+                                                                   "raw":  "{\r\n    \"estimatedCost\":  3500,\r\n    \"mechanicId\":  1,\r\n    \"adminNote\":  \"Ek is cikti\"\r\n}",
+                                                                   "options":  {
+                                                                                   "raw":  {
+                                                                                               "language":  "json"
+                                                                                           }
+                                                                               },
+                                                                   "mode":  "raw"
+                                                               }
+                                                  }
+                                  },
+                                  {
+                                      "name":  "[Yonetici] Randevu sil",
+                                      "request":  {
+                                                      "method":  "DELETE",
+                                                      "header":  [
+
+                                                                 ],
+                                                      "url":  {
+                                                                  "host":  [
+                                                                               "{{baseUrl}}"
+                                                                           ],
+                                                                  "raw":  "{{baseUrl}}/api/v1/appointments/1",
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "v1",
+                                                                               "appointments",
+                                                                               "1"
+                                                                           ]
+                                                              }
+                                                  }
+                                  }
+                              ]
+                 },
+                 {
+                     "name":  "Araclar",
+                     "item":  [
+                                  {
+                                      "name":  "Araclari listele",
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "header":  [
+
+                                                                 ],
+                                                      "url":  {
+                                                                  "query":  [
+                                                                                {
+                                                                                    "key":  "q",
+                                                                                    "value":  ""
+                                                                                },
+                                                                                {
+                                                                                    "key":  "page",
+                                                                                    "value":  "0"
+                                                                                },
+                                                                                {
+                                                                                    "key":  "size",
+                                                                                    "value":  "10"
+                                                                                }
+                                                                            ],
+                                                                  "host":  [
+                                                                               "{{baseUrl}}"
+                                                                           ],
+                                                                  "raw":  "{{baseUrl}}/api/v1/vehicles?q=\u0026page=0\u0026size=10",
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "v1",
+                                                                               "vehicles"
+                                                                           ]
+                                                              }
+                                                  }
+                                  },
+                                  {
+                                      "name":  "Arac olustur",
+                                      "request":  {
+                                                      "method":  "POST",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  {
+                                                                  "host":  [
+                                                                               "{{baseUrl}}"
+                                                                           ],
+                                                                  "raw":  "{{baseUrl}}/api/v1/vehicles",
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "v1",
+                                                                               "vehicles"
+                                                                           ]
+                                                              },
+                                                      "body":  {
+                                                                   "raw":  "{\r\n    \"brand\":  \"Honda\",\r\n    \"plate\":  \"35 ABC 123\",\r\n    \"modelYear\":  2022,\r\n    \"model\":  \"Civic\",\r\n    \"mileage\":  15000\r\n}",
+                                                                   "options":  {
+                                                                                   "raw":  {
+                                                                                               "language":  "json"
+                                                                                           }
+                                                                               },
+                                                                   "mode":  "raw"
+                                                               }
+                                                  }
+                                  },
+                                  {
+                                      "name":  "Arac getir",
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "header":  [
+
+                                                                 ],
+                                                      "url":  {
+                                                                  "host":  [
+                                                                               "{{baseUrl}}"
+                                                                           ],
+                                                                  "raw":  "{{baseUrl}}/api/v1/vehicles/1",
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "v1",
+                                                                               "vehicles",
+                                                                               "1"
+                                                                           ]
+                                                              }
+                                                  }
+                                  },
+                                  {
+                                      "name":  "Arac guncelle",
+                                      "request":  {
+                                                      "method":  "PUT",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  {
+                                                                  "host":  [
+                                                                               "{{baseUrl}}"
+                                                                           ],
+                                                                  "raw":  "{{baseUrl}}/api/v1/vehicles/1",
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "v1",
+                                                                               "vehicles",
+                                                                               "1"
+                                                                           ]
+                                                              },
+                                                      "body":  {
+                                                                   "raw":  "{\r\n    \"brand\":  \"Honda\",\r\n    \"plate\":  \"35 ABC 123\",\r\n    \"modelYear\":  2022,\r\n    \"model\":  \"Civic\",\r\n    \"mileage\":  16000\r\n}",
+                                                                   "options":  {
+                                                                                   "raw":  {
+                                                                                               "language":  "json"
+                                                                                           }
+                                                                               },
+                                                                   "mode":  "raw"
+                                                               }
+                                                  }
+                                  },
+                                  {
+                                      "name":  "Aracin servis gecmisi",
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "header":  [
+
+                                                                 ],
+                                                      "url":  {
+                                                                  "host":  [
+                                                                               "{{baseUrl}}"
+                                                                           ],
+                                                                  "raw":  "{{baseUrl}}/api/v1/vehicles/1/appointments",
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "v1",
+                                                                               "vehicles",
+                                                                               "1",
+                                                                               "appointments"
+                                                                           ]
+                                                              }
+                                                  }
+                                  },
+                                  {
+                                      "name":  "Arac sil",
+                                      "request":  {
+                                                      "method":  "DELETE",
+                                                      "header":  [
+
+                                                                 ],
+                                                      "url":  {
+                                                                  "host":  [
+                                                                               "{{baseUrl}}"
+                                                                           ],
+                                                                  "raw":  "{{baseUrl}}/api/v1/vehicles/1",
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "v1",
+                                                                               "vehicles",
+                                                                               "1"
+                                                                           ]
+                                                              }
+                                                  }
+                                  }
+                              ]
+                 },
+                 {
+                     "name":  "Yonetici",
+                     "item":  [
+                                  {
+                                      "name":  "Panel istatistikleri",
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "header":  [
+
+                                                                 ],
+                                                      "url":  {
+                                                                  "host":  [
+                                                                               "{{baseUrl}}"
+                                                                           ],
+                                                                  "raw":  "{{baseUrl}}/api/v1/admin/stats",
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "v1",
+                                                                               "admin",
+                                                                               "stats"
+                                                                           ]
+                                                              }
+                                                  }
+                                  },
+                                  {
+                                      "name":  "Kullanicilar",
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "header":  [
+
+                                                                 ],
+                                                      "url":  {
+                                                                  "query":  [
+                                                                                {
+                                                                                    "key":  "q",
+                                                                                    "value":  ""
+                                                                                },
+                                                                                {
+                                                                                    "key":  "page",
+                                                                                    "value":  "0"
+                                                                                },
+                                                                                {
+                                                                                    "key":  "size",
+                                                                                    "value":  "10"
+                                                                                }
+                                                                            ],
+                                                                  "host":  [
+                                                                               "{{baseUrl}}"
+                                                                           ],
+                                                                  "raw":  "{{baseUrl}}/api/v1/admin/users?q=\u0026page=0\u0026size=10",
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "v1",
+                                                                               "admin",
+                                                                               "users"
+                                                                           ]
+                                                              }
+                                                  }
+                                  },
+                                  {
+                                      "name":  "Hesabi devre disi birak / etkinlestir",
+                                      "request":  {
+                                                      "method":  "PATCH",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  {
+                                                                  "host":  [
+                                                                               "{{baseUrl}}"
+                                                                           ],
+                                                                  "raw":  "{{baseUrl}}/api/v1/admin/users/2/enabled",
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "v1",
+                                                                               "admin",
+                                                                               "users",
+                                                                               "2",
+                                                                               "enabled"
+                                                                           ]
+                                                              },
+                                                      "body":  {
+                                                                   "raw":  "{\r\n    \"enabled\":  false\r\n}",
+                                                                   "options":  {
+                                                                                   "raw":  {
+                                                                                               "language":  "json"
+                                                                                           }
+                                                                               },
+                                                                   "mode":  "raw"
+                                                               }
+                                                  }
+                                  },
+                                  {
+                                      "name":  "Musterileri listele",
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "header":  [
+
+                                                                 ],
+                                                      "url":  {
+                                                                  "query":  [
+                                                                                {
+                                                                                    "key":  "q",
+                                                                                    "value":  "ahmet"
+                                                                                }
+                                                                            ],
+                                                                  "host":  [
+                                                                               "{{baseUrl}}"
+                                                                           ],
+                                                                  "raw":  "{{baseUrl}}/api/v1/customers?q=ahmet",
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "v1",
+                                                                               "customers"
+                                                                           ]
+                                                              }
+                                                  }
+                                  },
+                                  {
+                                      "name":  "Musteri olustur",
+                                      "request":  {
+                                                      "method":  "POST",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  {
+                                                                  "host":  [
+                                                                               "{{baseUrl}}"
+                                                                           ],
+                                                                  "raw":  "{{baseUrl}}/api/v1/customers",
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "v1",
+                                                                               "customers"
+                                                                           ]
+                                                              },
+                                                      "body":  {
+                                                                   "raw":  "{\r\n    \"email\":  \"zeynep2@example.com\",\r\n    \"address\":  \"Izmir\",\r\n    \"firstName\":  \"Zeynep\",\r\n    \"phone\":  \"5301234567\",\r\n    \"lastName\":  \"Aydin\"\r\n}",
+                                                                   "options":  {
+                                                                                   "raw":  {
+                                                                                               "language":  "json"
+                                                                                           }
+                                                                               },
+                                                                   "mode":  "raw"
+                                                               }
+                                                  }
+                                  },
+                                  {
+                                      "name":  "Musterinin araclari",
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "header":  [
+
+                                                                 ],
+                                                      "url":  {
+                                                                  "host":  [
+                                                                               "{{baseUrl}}"
+                                                                           ],
+                                                                  "raw":  "{{baseUrl}}/api/v1/customers/1/vehicles",
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "v1",
+                                                                               "customers",
+                                                                               "1",
+                                                                               "vehicles"
+                                                                           ]
+                                                              }
+                                                  }
+                                  },
+                                  {
+                                      "name":  "Ustalari listele",
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "header":  [
+
+                                                                 ],
+                                                      "url":  {
+                                                                  "host":  [
+                                                                               "{{baseUrl}}"
+                                                                           ],
+                                                                  "raw":  "{{baseUrl}}/api/v1/mechanics",
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "v1",
+                                                                               "mechanics"
+                                                                           ]
+                                                              }
+                                                  }
+                                  },
+                                  {
+                                      "name":  "Musait ustalar",
+                                      "request":  {
+                                                      "method":  "GET",
+                                                      "header":  [
+
+                                                                 ],
+                                                      "url":  {
+                                                                  "host":  [
+                                                                               "{{baseUrl}}"
+                                                                           ],
+                                                                  "raw":  "{{baseUrl}}/api/v1/mechanics/available",
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "v1",
+                                                                               "mechanics",
+                                                                               "available"
+                                                                           ]
+                                                              }
+                                                  }
+                                  },
+                                  {
+                                      "name":  "Usta olustur",
+                                      "request":  {
+                                                      "method":  "POST",
+                                                      "header":  [
+                                                                     {
+                                                                         "key":  "Content-Type",
+                                                                         "value":  "application/json"
+                                                                     }
+                                                                 ],
+                                                      "url":  {
+                                                                  "host":  [
+                                                                               "{{baseUrl}}"
+                                                                           ],
+                                                                  "raw":  "{{baseUrl}}/api/v1/mechanics",
+                                                                  "path":  [
+                                                                               "api",
+                                                                               "v1",
+                                                                               "mechanics"
+                                                                           ]
+                                                              },
+                                                      "body":  {
+                                                                   "raw":  "{\r\n    \"specialization\":  \"Motor\",\r\n    \"available\":  true,\r\n    \"firstName\":  \"Hasan\",\r\n    \"lastName\":  \"Celik\"\r\n}",
+                                                                   "options":  {
+                                                                                   "raw":  {
+                                                                                               "language":  "json"
+                                                                                           }
+                                                                               },
+                                                                   "mode":  "raw"
+                                                               }
+                                                  }
+                                  }
+                              ]
+                 }
+             ]
+}

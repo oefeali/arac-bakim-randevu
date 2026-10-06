@@ -1,0 +1,99 @@
+# Changelog
+
+All notable changes are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project
+uses [Semantic Versioning](https://semver.org/). *(Türkçe özet her sürümün başındadır.)*
+
+## [1.1.0] — 2026-10-06
+
+**TR:** Herkese açık canlı demo sürümü: parolasız **misafir girişi** (yalnızca müşteri yetkisi, yönetici yok), `demo` profili, Render dağıtımı,
+ikinci tur güvenlik sertleştirmesi ve özgün SVG görseller. Ayrıntı: [docs/SECURITY_AUDIT.md](docs/SECURITY_AUDIT.md) (ikinci tur), [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
+### Added
+- **Guest login ("Misafir olarak dene")** — `POST /api/v1/auth/guest`. Every visitor gets a fresh, isolated, **customer-only** account (never admin) with two
+  sample vehicles and some service history; 2-hour token; the account and all its data are deleted after 6 hours. Off by default (`404`), on in the
+  `demo` profile. Guests cannot upload files, change the password or delete the account (`403`) and are limited to 4 vehicles and 4 active
+  appointments; limits per IP (5 sessions / hour) and overall (150 accounts) keep the demo usable. The UI shows a demo banner, a "Misafir" role chip and
+  preset vehicle pictures instead of an uploader.
+- **`demo` profile** for public hosting: in-memory database, **no known credentials and no admin** (opt-in via `APP_ADMIN_*`), `JWT_SECRET` mandatory,
+  H2 console off.
+- **Render blueprint** (`render.yaml`, free plan) and a Dockerfile that honours `PORT` and `JAVA_OPTS`; CI now smoke-tests the Docker image with the
+  `demo` profile too (guest is a customer, admin API is `403`, HSTS present).
+- `scripts/generate_car_art.py` — original SVG vehicle illustrations (20 cars + hero image).
+- 19 tests (158 total, ~95 % line coverage): guest isolation / quotas / closed actions / expiry, IP and global caps, the `demo` profile, login flooding,
+  legacy image migration, HSTS.
+
+### Security
+- **Per-IP login ceiling** (30 attempts / minute, successful or not): scanning with random e-mails could previously burn CPU on BCrypt without ever
+  triggering the account lockout.
+- **HSTS is always sent** (browsers ignore it over plain HTTP); previously it was never emitted behind a TLS-terminating proxy. The `Server` header is blank.
+- Graceful shutdown; JVM sized for 512 MB.
+
+### Changed
+- **All photographs were removed** (their source and licence could not be documented) and replaced by original SVG illustrations. Existing databases are
+  migrated on start (`/img/cars/cNN.jpg` → `cNN.svg`); user uploads are untouched.
+- `GET /public/site` also reports `guestLogin` and `guestTtlHours`; `UserResponse` has a `guest` flag; `users.guest` is added with a `false` default.
+- Screenshots were retaken with the new artwork.
+
+## [1.0.0] — 2026-10-03
+
+**TR:** İlk herkese açık sürüm. Başlangıçtaki ders prototipi (kimlik doğrulama yok, yönetici ve müşteri aynı arayüzü görüyordu, 19 birim test)
+baştan rol tabanlı, test edilmiş ve dağıtıma hazır bir ürüne dönüştürüldü. Başlangıç denetimi: [docs/ANALIZ_VE_YOL_HARITASI.md](docs/ANALIZ_VE_YOL_HARITASI.md);
+güvenlik denetimi: [docs/SECURITY_AUDIT.md](docs/SECURITY_AUDIT.md).
+
+### Security
+- **Added authentication and roles.** Before, every `/api/v1/**` endpoint was open to anonymous users (customer phones and e-mails
+  listable, anyone could delete data) and managers and customers saw the same screens. Now: stateless JWT (HS256), `ADMIN` / `CUSTOMER`,
+  BCrypt, role **and account status read from the database on every request** (disabling an account kills its tokens at once; a forged
+  `role` claim is ignored).
+- **Per-record ownership.** A customer can only see and change their own vehicles and appointments; someone else's record is a `404`
+  (existence is not leaked). Verified by a 14-request IDOR sweep.
+- **Fixed a booking race condition.** Capacity and vehicle-conflict checks were check-then-insert; 8 concurrent requests for the last slot
+  all succeeded and one vehicle was booked 6 times. Scheduling changes now serialise on a single database lock row (`booking_lock`,
+  `SELECT … FOR UPDATE`), also valid across multiple servers.
+- **Fixed a login-lockout bypass.** The lockout was keyed by e-mail + IP, so rotating the IP (for example a forged `X-Forwarded-For`) allowed
+  unlimited guesses. Added a per-account ceiling independent of IP; the client IP is now resolved from the **right** of `X-Forwarded-For`,
+  and only when `TRUSTED_PROXIES` is set (default: never read). Removed `server.forward-headers-strategy`.
+- Rate limits for sign-ups (per IP) and uploads (per user); JSON bodies capped at 64 KB (`413`); wrong `Content-Type` is `415`, not `500`.
+- **Dependencies:** Spring Boot 3.2.5 (end of support) → **3.5.16**; pinned patched Tomcat 10.1.60 (3 critical advisories), Jackson 2.21.7,
+  Log4j 2.25.5 and commons-lang3 3.21.0. A scan of all 96 runtime packages against OSV reports no known advisory.
+- Strict **Content-Security-Policy** (`script-src 'self'`), `Permissions-Policy`, `Cross-Origin-Resource-Policy`/`-Opener-Policy`,
+  `X-Frame-Options: DENY`, `nosniff`. The H2 console is off; actuator exposes `/health` only.
+- Uploads are validated by **magic number** (the client `Content-Type` is not trusted); vehicle `imageUrl` accepts only `/uploads/…` and `/img/…`;
+  uploaded photos are deleted from disk when an account or customer is deleted.
+- No production secret in code: `JWT_SECRET` shorter than 32 characters stops the application from starting; the MySQL profile has no default
+  credentials; the first admin comes from environment variables.
+- Error responses never leak internals; passwords are never echoed back in validation errors.
+
+### Added
+- **Customer portal:** home, "my appointments" (progress bar, mechanic, service note, edit while pending, cancel), "my vehicles" with photo upload and
+  service history, profile and password change, **privacy / KVKK page and self-service account deletion** (password re-check; blocked while an
+  appointment is active).
+- **Booking wizard** (vehicle → service → date/time → confirm) with slot availability computed **by the server**.
+- **Admin panel:** dashboard with server-side statistics (today, pending, next 7 days, monthly completed total, status distribution,
+  **mechanic workload**), today's schedule, **appointment management table** (filters, search, inline approve → start → complete → cancel,
+  approve with mechanic + price + customer note in one step), appointments on behalf of a customer, customers / vehicles / mechanics with
+  server-side search, and user management (enable / disable).
+- **Booking policy** (configurable): opening hours, slot length, lunch break, closed days, maximum advance days; capacity = number of available
+  mechanics; one mechanic cannot hold two jobs at the same time; a job cannot start without a mechanic.
+- Timestamps and an admin note on appointments; plate normalisation (`34mb200` ≡ `34 MB 200`).
+- Demo data generated **relative to today** (no stale fixed dates) with demo accounts, dev profile only.
+- Postman collection with login scripts, Swagger bearer authorisation, favicon and logo.
+- 139 automated tests (~94 % line coverage, JaCoCo): unit, full-stack integration with real JWT flow, attacker-style security tests,
+  concurrency tests. GitHub Actions CI, Dockerfile, Docker Compose, Dependabot, issue / PR templates, English and Turkish documentation.
+
+### Changed
+- Appointment `PUT` is allowed only while *Beklemede*; deleting an appointment is admin-only and limited to *Beklemede* / *İptal*.
+- Deleting a customer or vehicle with an active appointment is refused (it used to cascade silently).
+- `DELETE` of a mechanic with a job in progress is refused; otherwise assignments are cleared and the history is kept.
+- Pagination is capped at 100 per page; list screens use server-side search instead of loading everything.
+- The front end was rewritten as ES modules with accessible modals (focus trap, Esc), keyboard-reachable controls and ≥ 44 px touch targets.
+- Tests use an in-memory database and never touch the development database.
+
+### Fixed
+- **Calendar picked the wrong day** in UTC+3 (`toISOString()` shifted the date); dates are now formatted locally.
+- A cancelled appointment kept blocking its time slot (the Javadoc said otherwise).
+- The mobile layout overflowed horizontally on the profile page (475 px), the customer home (392 px) and the booking date step (1,222 px) at
+  a 375 px viewport.
+- N+1 queries on customer / vehicle / appointment lists.
+- Seed appointments carried fixed 2026 dates, so editing them failed once they were in the past.
+- README described a different data set and database URL than the code.
