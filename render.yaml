@@ -1,0 +1,39 @@
+# Render Blueprint — tek tıkla ücretsiz, herkese açık DEMO dağıtımı.
+# Kullanım: Render panelinde "New → Blueprint" ile bu depoyu seçin (bkz. docs/DEPLOYMENT.md).
+#
+# Bu yapılandırma "demo" profilini kullanır (src/main/resources/application-demo.properties):
+#   * Ziyaretçiler "Misafir olarak dene" ile girer: geçici, YALNIZCA MÜŞTERİ yetkili hesap (yönetici değil).
+#   * Bilinen/varsayılan parola ve yönetici hesabı YOKTUR; JWT_SECRET her dağıtımda rastgele üretilir.
+#   * Veritabanı bellekte (H2): kalıcı veri yoktur; uygulama uyuyup uyandığında/yeniden dağıtıldığında temiz örnek veriyle açılır.
+#   * Ücretsiz planda dosya sistemi de geçicidir; ilk istek uyku sonrası ~1 dk sürebilir (Spring Boot soğuk başlangıcı).
+# Gerçek kullanım için: mysql profili + yönetilen MySQL + ücretli plan (bkz. docs/DEPLOYMENT.md).
+services:
+  - type: web
+    name: autoservis-randevu
+    runtime: docker
+    plan: free
+    region: frankfurt
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /actuator/health
+    autoDeploy: true
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: demo
+      # her dağıtımda rastgele (>= 32 karakter); kimseyle paylaşılmaz
+      - key: JWT_SECRET
+        generateValue: true
+      # Render'da istemci IP'si X-Forwarded-For'un en sağındaki adrestir (1 güvenilir vekil); hız sınırları buna dayanır
+      - key: TRUSTED_PROXIES
+        value: "1"
+      - key: GUEST_LOGIN_ENABLED
+        value: "true"
+      - key: SITE_NAME
+        value: AutoServis (Demo)
+      # 512 MB'lık ücretsiz plana sığması için
+      - key: JAVA_OPTS
+        value: "-XX:MaxRAMPercentage=60 -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -Xss512k"
+      # İsteğe bağlı (panelden ekleyin, değerini repoya YAZMAYIN):
+      #   SITE_CONTACT_EMAIL  gizlilik/KVKK sayfasında gösterilen iletişim e-postası
+      #   APP_ADMIN_EMAIL + APP_ADMIN_PASSWORD  demoda yönetici hesabı isterseniz (güçlü, benzersiz bir parola kullanın)
+      #   SWAGGER_ENABLED=false  API dokümantasyonunu kapatmak için

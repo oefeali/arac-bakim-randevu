@@ -1,0 +1,13 @@
+target/
+data/
+uploads/
+docs/
+.git/
+.github/
+.idea/
+.vscode/
+.claude/
+.env
+*.log
+*.md
+!README.md

@@ -1,0 +1,97 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    name: Build, test & coverage (JDK 17)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: JDK 17 kurulumu
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: maven
+
+      # mvnw çalıştırılabilir bit'i git'e bağlı olarak kaybolabilir
+      - name: mvnw'yi çalıştırılabilir yap
+        run: chmod +x mvnw
+
+      # Birim + tam yığın entegrasyon + güvenlik + eşzamanlılık testleri (bellek içi H2; harici servis gerekmez)
+      # verify aşaması JaCoCo kapsam raporunu da üretir
+      - name: Derle, test et, kapsam raporu üret
+        run: ./mvnw -B verify
+
+      - name: Kapsam özeti
+        if: always()
+        run: |
+          if [ -f target/site/jacoco/jacoco.csv ]; then
+            awk -F, 'NR>1 {lm+=$8; lc+=$9} END {printf "Satir kapsami: %.1f%% (%d/%d)\n", 100*lc/(lm+lc), lc, lm+lc}' target/site/jacoco/jacoco.csv | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Test ve kapsam raporlarını yükle
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reports
+          path: |
+            target/surefire-reports
+            target/site/jacoco
+          if-no-files-found: ignore
+
+  docker:
+    name: Docker imajı derlenir ve ayağa kalkar
+    runs-on: ubuntu-latest
+    needs: build-and-test
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: İmajı derle
+        run: docker build -t autoservis:ci .
+
+      # Duman testi: MySQL gerekmeden h2 profiliyle açılıp /actuator/health yanıtlamalı
+      - name: Duman testi (/actuator/health)
+        run: |
+          docker run -d --name as -p 8080:8080 -e SPRING_PROFILES_ACTIVE=h2 autoservis:ci
+          for i in $(seq 1 40); do
+            if curl -fsS http://localhost:8080/actuator/health; then echo; exit 0; fi
+            sleep 3
+          done
+          docker logs as
+          exit 1
+
+      # Herkese açık demo imajı (Render'ın kullandığı): demo profili + PORT; misafir girişi MÜŞTERİ yetkili, yönetici API'si 403
+      - name: Demo profili duman testi (misafir girişi, yetki sınırı)
+        run: |
+          docker rm -f as >/dev/null 2>&1 || true
+          docker run -d --name demo -p 8090:10000 -e PORT=10000 -e SPRING_PROFILES_ACTIVE=demo \
+            -e JWT_SECRET=ci-only-secret-0123456789-abcdefghijklmnop autoservis:ci
+          ok=0
+          for i in $(seq 1 40); do
+            if curl -fsS http://localhost:8090/actuator/health >/dev/null; then ok=1; break; fi
+            sleep 3
+          done
+          if [ "$ok" != 1 ]; then docker logs demo; exit 1; fi
+          resp=$(curl -fsS -X POST http://localhost:8090/api/v1/auth/guest)
+          token=$(echo "$resp" | sed -n 's/.*"token":"\([^"]*\)".*/\1/p')
+          echo "$resp" | grep -q '"role":"CUSTOMER"' || { echo "misafir MÜŞTERİ değil: $resp"; exit 1; }
+          echo "$resp" | grep -q '"guest":true' || { echo "guest işareti yok"; exit 1; }
+          code=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $token" http://localhost:8090/api/v1/customers)
+          [ "$code" = 403 ] || { echo "yönetici API'si beklenen 403 yerine $code döndü"; exit 1; }
+          code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:8090/api/v1/customers)
+          [ "$code" = 401 ] || { echo "anonim istek beklenen 401 yerine $code döndü"; exit 1; }
+          curl -sI http://localhost:8090/ | grep -qi '^strict-transport-security: max-age=31536000' || { echo "HSTS başlığı yok"; exit 1; }
+          echo "demo imajı: misafir girişi ve yetki sınırı doğrulandı"

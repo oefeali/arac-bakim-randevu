@@ -1,0 +1,43 @@
+# AutoServis + MySQL 8
+#   1) .env.example dosyasını .env olarak kopyalayın ve değerleri DOLDURUN (gizli değerler commit edilmez)
+#   2) docker compose up --build
+#   3) http://localhost:8080  (giriş: .env içindeki APP_ADMIN_EMAIL / APP_ADMIN_PASSWORD)
+services:
+  db:
+    image: mysql:8.4
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: servisdb
+      MYSQL_USER: ${DB_USERNAME:?.env dosyasında DB_USERNAME tanımlayın}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?.env dosyasında DB_PASSWORD tanımlayın}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?.env dosyasında DB_ROOT_PASSWORD tanımlayın}
+    volumes:
+      - db-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_PROFILES_ACTIVE: mysql
+      DB_URL: jdbc:mysql://db:3306/servisdb?serverTimezone=Europe/Istanbul&useSSL=false&allowPublicKeyRetrieval=true
+      DB_USERNAME: ${DB_USERNAME}
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?.env dosyasında JWT_SECRET tanımlayın (en az 32 karakter)}
+      APP_ADMIN_EMAIL: ${APP_ADMIN_EMAIL:?.env dosyasında APP_ADMIN_EMAIL tanımlayın}
+      APP_ADMIN_PASSWORD: ${APP_ADMIN_PASSWORD:?.env dosyasında APP_ADMIN_PASSWORD tanımlayın}
+    volumes:
+      - uploads:/app/uploads
+
+volumes:
+  db-data:
+  uploads:
