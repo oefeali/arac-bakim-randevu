@@ -77,15 +77,22 @@ jobs:
       - name: Demo profili duman testi (misafir girişi, yetki sınırı)
         run: |
           docker rm -f as >/dev/null 2>&1 || true
+          trap 'echo "--- konteyner logu"; docker logs demo 2>&1 | tail -60' ERR
           docker run -d --name demo -p 8090:10000 -e PORT=10000 -e SPRING_PROFILES_ACTIVE=demo \
             -e JWT_SECRET=ci-only-secret-0123456789-abcdefghijklmnop autoservis:ci
+          # Docker port yönlendirmesi uygulama dinlemeden önce bağlantıyı kabul edip "Empty reply" dönebilir: gerçek JSON beklenir
           ok=0
-          for i in $(seq 1 40); do
-            if curl -fsS http://localhost:8090/actuator/health >/dev/null; then ok=1; break; fi
+          for i in $(seq 1 60); do
+            if curl -fsS http://localhost:8090/actuator/health 2>/dev/null | grep -q '"status":"UP"'; then ok=1; break; fi
             sleep 3
           done
-          if [ "$ok" != 1 ]; then docker logs demo; exit 1; fi
-          resp=$(curl -fsS -X POST http://localhost:8090/api/v1/auth/guest)
+          [ "$ok" = 1 ] || { echo "demo imajı sağlıklı hale gelmedi"; exit 1; }
+          resp=""
+          for i in 1 2 3 4 5; do
+            resp=$(curl -fsS -X POST http://localhost:8090/api/v1/auth/guest) && break
+            sleep 3
+          done
+          [ -n "$resp" ] || { echo "misafir girişi yanıt vermedi"; exit 1; }
           token=$(echo "$resp" | sed -n 's/.*"token":"\([^"]*\)".*/\1/p')
           echo "$resp" | grep -q '"role":"CUSTOMER"' || { echo "misafir MÜŞTERİ değil: $resp"; exit 1; }
           echo "$resp" | grep -q '"guest":true' || { echo "guest işareti yok"; exit 1; }
