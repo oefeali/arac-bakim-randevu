@@ -1,0 +1,15 @@
+# Satır sonlarını normalize et (Windows/Linux uyumu)
+* text=auto
+
+# Betikler platformuna uygun satır sonuyla saklanır
+mvnw            text eol=lf
+*.sh            text eol=lf
+*.bat           text eol=crlf
+*.cmd           text eol=crlf
+
+# İkili dosyalar
+*.png   binary
+*.jpg   binary
+*.jpeg  binary
+*.gif   binary
+*.webp  binary

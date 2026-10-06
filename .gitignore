@@ -1,0 +1,41 @@
+# ----- Maven -----
+target/
+!.mvn/wrapper/maven-wrapper.jar
+!**/src/main/**/target/
+!**/src/test/**/target/
+
+# ----- IDE / editör -----
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+.project
+.classpath
+.settings/
+.factorypath
+.claude/
+
+# ----- Loglar / işletim sistemi -----
+*.log
+.DS_Store
+Thumbs.db
+
+# ----- Spring Boot -----
+HELP.md
+
+# ----- Kullanıcı yüklemeleri (çalışma zamanı verisi) -----
+uploads/
+
+# ----- H2 dosya tabanlı veritabanı (yerel geliştirme verisi) -----
+data/
+*.mv.db
+*.trace.db
+
+# ----- Gizli değerler: ASLA commit edilmez (örnek için .env.example) -----
+.env
+*.pem
+*.key
+
+# ----- Kişisel / ders teslimi materyalleri (herkese açık depoya konmaz) -----
+docs/rapor/
