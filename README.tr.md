@@ -261,4 +261,4 @@ Testler bellek içi veritabanı kullanır, verinize dokunmaz.
 
 ## Lisans
 
-[MIT](LICENSE) © 2026 Mani Mohammadpour Saedi
+[MIT](LICENSE) © 2026 Mani Mohammadpour Saedi, Efe Ali Ocaklı

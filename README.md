@@ -262,4 +262,4 @@ in-memory database and never touch your data.
 
 ## License
 
-[MIT](LICENSE) © 2026 Mani Mohammadpour Saedi
+[MIT](LICENSE) © 2026 Mani Mohammadpour Saedi, Efe Ali Ocaklı
