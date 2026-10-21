@@ -69,7 +69,7 @@ async function customerForm(id) {
     okText: id ? "Güncelle" : "Oluştur",
     onOk: async () => {
       clearInvalid();
-      const payload = { firstName: val("cFirst"), lastName: val("cLast"), phone: val("cPhone").replace(/\s+/g, ""), email: val("cEmail") || null, address: val("cAddr") || null };
+      const payload = { firstName: val("cFirst"), lastName: val("cLast"), phone: val("cPhone").replace(/\D/g, ""), email: val("cEmail") || null, address: val("cAddr") || null };
       try { id ? await api("PUT", "/customers/" + id, payload) : await api("POST", "/customers", payload); closeModal(); toast(id ? "Müşteri güncellendi" : "Müşteri eklendi"); loadCustomers(); }
       catch (e) { if (!showFieldErrors(e)) toast(e.message, "error"); }
     },

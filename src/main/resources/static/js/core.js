@@ -6,10 +6,12 @@ export const API = "/api/v1";
 export const PAGE_SIZE = 9;
 
 export const SERVICE_LABEL = { PERIYODIK_BAKIM: "Periyodik Bakım", ARIZA: "Arıza", LASTIK: "Lastik", KAPORTA: "Kaporta", MUAYENE: "Muayene" };
-export const STATUS_LABEL = { BEKLEMEDE: "Beklemede", ONAYLANDI: "Onaylandı", DEVAM_EDIYOR: "Devam Ediyor", TAMAMLANDI: "Tamamlandı", IPTAL: "İptal" };
-export const STATUS_ORDER = ["BEKLEMEDE", "ONAYLANDI", "DEVAM_EDIYOR", "TAMAMLANDI", "IPTAL"];
+export const STATUS_LABEL = { BEKLEMEDE: "Beklemede", ONAYLANDI: "Onaylandı", DEVAM_EDIYOR: "Devam Ediyor", TAMAMLANDI: "Tamamlandı", IPTAL: "İptal", GELMEDI: "Gelmedi" };
+export const STATUS_ORDER = ["BEKLEMEDE", "ONAYLANDI", "DEVAM_EDIYOR", "TAMAMLANDI", "IPTAL", "GELMEDI"];
 /** Sunucudaki durum makinesinin aynası (yalnızca buton göstermek için; asıl kural sunucudadır). */
-export const STATUS_FLOW = { BEKLEMEDE: ["ONAYLANDI", "IPTAL"], ONAYLANDI: ["DEVAM_EDIYOR", "IPTAL"], DEVAM_EDIYOR: ["TAMAMLANDI", "IPTAL"], TAMAMLANDI: [], IPTAL: [] };
+export const STATUS_FLOW = { BEKLEMEDE: ["ONAYLANDI", "IPTAL"], ONAYLANDI: ["DEVAM_EDIYOR", "GELMEDI", "IPTAL"], DEVAM_EDIYOR: ["TAMAMLANDI", "IPTAL"], TAMAMLANDI: [], IPTAL: [], GELMEDI: [] };
+/** Randevu saati geldi/geçti mi? (tarayıcı saatiyle; asıl kural sunucuda) */
+export const isPast = (iso) => new Date(iso).getTime() <= Date.now();
 export const MONTHS = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"];
 
 /* ---------- SVG ikonlar (Feather tarzı) ---------- */

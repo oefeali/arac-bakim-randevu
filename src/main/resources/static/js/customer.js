@@ -7,7 +7,7 @@ import {
   pager, PAGE_SIZE, qs, SERVICE_LABEL, showFieldErrors, statusBadge, STATUS_LABEL, STATUS_ORDER, toast, todayIso, val, viewHead,
   clearInvalid, countUp,
 } from "./core.js";
-import { session, fullName } from "./auth.js";
+import { session, fullName, loadSiteInfo } from "./auth.js";
 import { bookingPreset } from "./booking.js";
 import { bindVehicleActions, showVehicleHistory, vehCard, vehicleForm } from "./vehicle-ui.js";
 
@@ -16,15 +16,28 @@ const STEPS = ["BEKLEMEDE", "ONAYLANDI", "DEVAM_EDIYOR", "TAMAMLANDI"];
 /** Randevunun ilerleme çubuğu (iptal edilmişse kırmızı uyarı). */
 function progressHtml(status) {
   if (status === "IPTAL") return `<div class="progress-cancelled">${icon("xcircle", 15)} Bu randevu iptal edildi</div>`;
+  if (status === "GELMEDI") return `<div class="progress-cancelled">${icon("xcircle", 15)} Randevuya gelinmedi</div>`;
   const idx = STEPS.indexOf(status);
   return `<ol class="progress" aria-label="Randevu durumu: ${esc(STATUS_LABEL[status])}">${STEPS.map((s, i) =>
     `<li class="${i < idx ? "done" : i === idx ? "current" : ""}"><span class="dot"></span><span class="lbl">${esc(STATUS_LABEL[s])}</span></li>`).join("")}</ol>`;
 }
 
+/** Onaylı randevu saatine bu kadar saatten az kala iptal edilemez (GET /public/site; asıl kural sunucuda). */
+let cutoffH = 0;
+async function loadCutoff() { cutoffH = (await loadSiteInfo()).cancelCutoffHours || 0; }
+
+/** [iptal edilebilir mi, düğme açıklaması] */
+function cancelState(a) {
+  if (a.status === "BEKLEMEDE") return [true, "Randevuyu iptal et"];
+  if (a.status !== "ONAYLANDI") return [false, "Bu randevu iptal edilemez"];
+  const late = new Date(a.appointmentDate).getTime() - Date.now() < cutoffH * 3600e3;
+  return late ? [false, `Saatine ${cutoffH} saatten az kaldı; iptal için lütfen servisi arayın`] : [true, "Randevuyu iptal et"];
+}
+
 function apptCard(a, i = 0) {
   const p = dateParts(a.appointmentDate);
   const canEdit = a.status === "BEKLEMEDE";
-  const canCancel = a.status === "BEKLEMEDE" || a.status === "ONAYLANDI";
+  const [canCancel, cancelTitle] = cancelState(a);
   return `<article class="acard b-${esc(a.status.toLowerCase())}" style="animation-delay:${i * 45}ms">
     <div class="acard-head">
       <div class="acard-date"><div class="date-chip"><div class="d">${p.d}</div><div class="m">${p.m}</div></div>
@@ -41,7 +54,7 @@ function apptCard(a, i = 0) {
       <span><span class="muted" style="font-size:12px;display:block">Tahmini ücret</span><span class="price">${money(a.estimatedCost)}</span></span>
       <span class="row-actions">
         <button class="btn btn-light btn-sm" data-act="edit" data-id="${a.id}" ${canEdit ? "" : "disabled"} title="${canEdit ? "Tarih/saati değiştir" : "Yalnızca beklemedeki randevu düzenlenebilir"}">${icon("edit", 14)} Düzenle</button>
-        <button class="btn btn-light btn-sm danger-text" data-act="cancel" data-id="${a.id}" ${canCancel ? "" : "disabled"} title="${canCancel ? "Randevuyu iptal et" : "Bu randevu iptal edilemez"}">${icon("x", 14)} İptal Et</button>
+        <button class="btn btn-light btn-sm danger-text" data-act="cancel" data-id="${a.id}" ${canCancel ? "" : "disabled"} title="${esc(cancelTitle)}">${icon("x", 14)} İptal Et</button>
       </span>
     </div></article>`;
 }
@@ -56,6 +69,7 @@ export async function loadCustomerHome() {
       api("GET", `/appointments${qs({ from: todayIso(), size: 50, sort: "appointmentDate,asc" })}`),
       api("GET", `/appointments${qs({ size: 4, sort: "appointmentDate,desc" })}`),
       api("GET", "/vehicles?size=1"),
+      loadCutoff(),
     ]);
     const active = upcoming.content.filter((a) => a.status === "BEKLEMEDE" || a.status === "ONAYLANDI" || a.status === "DEVAM_EDIYOR");
     const next = active[0];
@@ -104,7 +118,10 @@ const apptState = { page: 0, status: "" };
 export async function loadMyAppointments() {
   const c = $("#content");
   try {
-    const data = await api("GET", `/appointments${qs({ page: apptState.page, size: PAGE_SIZE, sort: "appointmentDate,desc", status: apptState.status })}`);
+    const [data] = await Promise.all([
+      api("GET", `/appointments${qs({ page: apptState.page, size: PAGE_SIZE, sort: "appointmentDate,desc", status: apptState.status })}`),
+      loadCutoff(),
+    ]);
     const pills = ["", ...STATUS_ORDER].map((s) => `<button class="pill ${s === apptState.status ? "active" : ""}" data-st="${s}" aria-pressed="${s === apptState.status}">${s ? STATUS_LABEL[s] : "Tümü"}</button>`).join("");
     c.innerHTML = `${viewHead("Randevularım", "Servis Randevularım", "addAppt", "Yeni Randevu")}
       <div class="toolbar"><div class="pills">${pills}</div></div>

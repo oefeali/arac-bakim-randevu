@@ -104,7 +104,7 @@ export function renderAuthScreen(container, { mode = "login", notice = "", onDon
         await applyAuthResponse(await api("POST", "/auth/login", { email: val("aEmail"), password: document.getElementById("aPass").value }, { auth: false }));
       } else {
         await applyAuthResponse(await api("POST", "/auth/register", {
-          firstName: val("rFirst"), lastName: val("rLast"), phone: val("rPhone").replace(/\s+/g, ""), email: val("rEmail"),
+          firstName: val("rFirst"), lastName: val("rLast"), phone: val("rPhone").replace(/\D/g, ""), email: val("rEmail"),
           password: document.getElementById("rPass").value, address: val("rAddr") || null,
         }, { auth: false }));
         toast("Hesabınız oluşturuldu. Hoş geldiniz!");
@@ -188,7 +188,7 @@ export async function loadProfile() {
   if (save) save.onclick = async () => {
     clearInvalid();
     try {
-      session.user = await api("PUT", "/auth/me", { firstName: val("pFirst"), lastName: val("pLast"), phone: val("pPhone").replace(/\s+/g, ""), address: val("pAddr") || null });
+      session.user = await api("PUT", "/auth/me", { firstName: val("pFirst"), lastName: val("pLast"), phone: val("pPhone").replace(/\D/g, ""), address: val("pAddr") || null });
       toast("Profiliniz güncellendi");
       document.dispatchEvent(new CustomEvent("session-changed"));
     } catch (e) { if (!showFieldErrors(e)) toast(e.message, "error"); }

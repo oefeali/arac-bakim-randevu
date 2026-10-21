@@ -3,7 +3,7 @@
    (Sunucu, yönetici olmayan her isteği 403 ile reddeder; bu sayfalar yalnızca ADMIN menüsünde görünür.)
    =========================================================== */
 import {
-  $, $$, api, clearInvalid, closeModal, comboHtml, confirmDialog, countUp, dateParts, emptyState, esc, field, go, icon, isoDate,
+  $, $$, api, clearInvalid, closeModal, comboHtml, confirmDialog, countUp, dateParts, emptyState, esc, field, go, icon, isoDate, isPast,
   money, numOrNull, openModal, pager, qs, searchBox, SERVICE_LABEL, showFieldErrors, statusBadge, STATUS_FLOW, STATUS_LABEL, STATUS_ORDER,
   todayIso, toast, val, viewHead, wireCombo, wireSearch,
 } from "./core.js";
@@ -78,11 +78,21 @@ async function cancelDialog(a, onDone) {
   if (ok) patchStatus(a.id, { status: "IPTAL" }, "Randevu iptal edildi", onDone);
 }
 
+async function noShowDialog(a, onDone) {
+  const ok = await confirmDialog({ title: "Müşteri gelmedi", message: `<strong>${esc(a.customerName)}</strong> · ${esc(a.vehiclePlate)} randevusu “Gelmedi” olarak kapatılacak. Bu işlem geri alınamaz.`, okText: "Evet, gelmedi", danger: true, icon: "xcircle" });
+  if (ok) patchStatus(a.id, { status: "GELMEDI" }, "Randevu “Gelmedi” olarak kapatıldı", onDone);
+}
+
+/** Saati geçmiş onaylı randevu "Gelmedi" ile kapatılabilir (sunucu saatten önce 409 döner). */
+const noShowBtn = (a) => a.status === "ONAYLANDI" && isPast(a.appointmentDate)
+  ? `<button class="btn btn-light btn-sm" data-act="adv" data-to="GELMEDI" data-id="${a.id}" title="Müşteri randevuya gelmedi">Gelmedi</button>` : "";
+
 /** Satır içi hızlı eylem: durum ilerlet. */
 async function advance(a, target, onDone) {
   if (target === "ONAYLANDI") return approveDialog(a, onDone);
   if (target === "TAMAMLANDI") return completeDialog(a, onDone);
   if (target === "IPTAL") return cancelDialog(a, onDone);
+  if (target === "GELMEDI") return noShowDialog(a, onDone);
   if (target === "DEVAM_EDIYOR" && !a.mechanicId) {
     toast("İşe başlamadan önce bir usta atayın.", "error");
     return manageDialog(a, onDone);
@@ -94,7 +104,7 @@ async function advance(a, target, onDone) {
 export async function manageDialog(a, onDone) {
   await loadMechanics().catch(() => {});
   const p = dateParts(a.appointmentDate);
-  const terminal = a.status === "TAMAMLANDI" || a.status === "IPTAL";
+  const terminal = !(STATUS_FLOW[a.status] || []).length;
   const info = `<div class="detail-grid">
       <div><span class="k">Müşteri</span><span class="v">${esc(a.customerName)}<br><a href="tel:${esc(a.customerPhone)}" class="muted">${esc(a.customerPhone || "")}</a></span></div>
       <div><span class="k">Araç</span><span class="v">${esc(a.vehiclePlate)}<br><span class="muted">${esc(a.vehicleLabel || "")}</span></span></div>
@@ -130,9 +140,12 @@ export async function manageDialog(a, onDone) {
 export async function loadAdminDashboard() {
   const c = $("#content");
   try {
-    const [s, pending] = await Promise.all([
+    const yesterday = new Date(); yesterday.setDate(yesterday.getDate() - 1);
+    const [s, pending, overdue] = await Promise.all([
       api("GET", "/admin/stats"),
       api("GET", `/appointments${qs({ status: "BEKLEMEDE", size: 5, sort: "appointmentDate,asc" })}`),
+      // günü geçmiş ama sonuçlandırılmamış onaylı işler: başlat / gelmedi / iptal kararı bekler
+      api("GET", `/appointments${qs({ status: "ONAYLANDI", to: isoDate(yesterday), size: 5, sort: "appointmentDate,asc" })}`),
     ]);
     const maxC = Math.max(1, ...Object.values(s.appointmentsByStatus));
     const maxLoad = Math.max(1, ...s.mechanicLoad.map((m) => m.activeAppointments));
@@ -148,6 +161,8 @@ export async function loadAdminDashboard() {
       </div>
       <div class="panel-grid">
         <div class="stack">
+          ${overdue.totalElements ? `<div class="card"><div class="card-head"><h3>${icon("alert", 18)} Sonuç Bekleyenler <span class="muted" style="font-size:13px">(${overdue.totalElements})</span></h3><button class="btn btn-light btn-sm" id="dAllOverdue">Tümü ${icon("arrow", 14)}</button></div>
+            <div class="card-body"><p class="muted" style="margin:0 0 8px;font-size:13px">Günü geçti ama sonuçlanmadı: işi başlatın ya da “Gelmedi” / iptal olarak kapatın.</p>${overdue.content.map(scheduleRow).join("")}</div></div>` : ""}
           <div class="card"><div class="card-head"><h3>${icon("calendar", 18)} Bugünün Programı</h3><span class="muted" style="font-size:13px">${s.todaySchedule.length} iş</span></div>
             <div class="card-body">${s.todaySchedule.length ? s.todaySchedule.map(scheduleRow).join("") : emptyState("Bugün için planlanmış randevu yok.")}</div></div>
           <div class="card"><div class="card-head"><h3>${icon("alert", 18)} Onay Bekleyenler</h3><button class="btn btn-light btn-sm" id="dAllPending">Tümü ${icon("arrow", 14)}</button></div>
@@ -168,7 +183,9 @@ export async function loadAdminDashboard() {
     $("#dNew").onclick = () => createAppointmentDialog(loadAdminDashboard);
     $("#dAllPending").onclick = () => { listState.status = "BEKLEMEDE"; listState.preset = "all"; listState.page = 0; go("appointments"); };
     $$("[data-go]").forEach((b) => (b.onclick = () => { listState.page = 0; listState.status = b.dataset.go === "pending" ? "BEKLEMEDE" : ""; listState.preset = b.dataset.go === "today" ? "today" : b.dataset.go === "week" ? "week" : b.dataset.go === "pending" ? "all" : "upcoming"; go("appointments"); }));
-    bindRowActions(c, [...s.todaySchedule, ...pending.content], loadAdminDashboard);
+    const ao = $("#dAllOverdue");
+    if (ao) ao.onclick = () => { listState.status = "ONAYLANDI"; listState.preset = "past"; listState.page = 0; go("appointments"); };
+    bindRowActions(c, [...s.todaySchedule, ...pending.content, ...overdue.content], loadAdminDashboard);
   } catch (e) { c.innerHTML = emptyState("Veriler yüklenemedi: " + e.message); }
 }
 
@@ -182,7 +199,7 @@ function scheduleRow(a) {
     <div class="sched-main"><div class="sched-title">${esc(a.customerName)} · <span class="plate-inline">${esc(a.vehiclePlate)}</span></div>
       <div class="muted" style="font-size:13px">${esc(SERVICE_LABEL[a.serviceType])} · ${a.mechanicName ? esc(a.mechanicName) : '<span class="warn-text">Usta atanmadı</span>'}</div></div>
     ${statusBadge(a.status)}
-    <span class="row-actions">${next ? `<button class="btn btn-primary btn-sm" data-act="adv" data-to="${next}" data-id="${a.id}">${label}</button>` : ""}
+    <span class="row-actions">${next ? `<button class="btn btn-primary btn-sm" data-act="adv" data-to="${next}" data-id="${a.id}">${label}</button>` : ""}${noShowBtn(a)}
       <button class="icon-btn" title="Detay" aria-label="Detay" data-act="manage" data-id="${a.id}">${icon("eye", 16)}</button></span></div>`;
 }
 
@@ -250,7 +267,7 @@ function tableRow(a) {
     <td data-label="Durum">${statusBadge(a.status)}</td>
     <td class="num" data-label="Ücret">${money(a.estimatedCost)}</td>
     <td class="actions-col"><span class="row-actions">
-      ${primary ? `<button class="btn btn-primary btn-sm" data-act="adv" data-to="${primary}" data-id="${a.id}">${pLabel}</button>` : ""}
+      ${primary ? `<button class="btn btn-primary btn-sm" data-act="adv" data-to="${primary}" data-id="${a.id}">${pLabel}</button>` : ""}${noShowBtn(a)}
       ${flow.includes("IPTAL") ? `<button class="btn btn-light btn-sm danger-text" data-act="adv" data-to="IPTAL" data-id="${a.id}" title="İptal et">${icon("x", 14)}</button>` : ""}
       <button class="icon-btn" title="Detay / usta ata" aria-label="Detay" data-act="manage" data-id="${a.id}">${icon("eye", 16)}</button>
       ${canDelete ? `<button class="icon-btn danger" title="Sil" aria-label="Sil" data-act="del" data-id="${a.id}">${icon("trash", 16)}</button>` : ""}
