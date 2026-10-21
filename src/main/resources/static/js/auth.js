@@ -32,6 +32,12 @@ export function logout() { setToken(null); session.user = null; }
 
 async function applyAuthResponse(res) { setToken(res.token); session.user = res.user; }
 
+/** Herkese açık demo: parolasız, geçici bir müşteri (misafir) oturumu açar. Sunucuda kapalıysa hata fırlatır. */
+export async function startGuest() {
+  await applyAuthResponse(await api("POST", "/auth/guest", undefined, { auth: false }));
+  toast("Demo hesabınız hazır. İyi gezintiler!");
+}
+
 /* ===========================================================
    GİRİŞ / KAYIT EKRANI
    =========================================================== */
@@ -41,7 +47,6 @@ export function renderAuthScreen(container, { mode = "login", notice = "", onDon
     <section class="auth">
       <div class="auth-art" style="background-image:linear-gradient(180deg,rgba(10,10,10,.25),rgba(10,10,10,.78)),url('/img/hero.svg')">
         <div class="auth-art-inner">
-          <span class="micro" style="color:#fff;opacity:.8">Premium Araç Servisi</span>
           <h2>Aracınız için kusursuz servis deneyimi.</h2>
           <ul class="auth-points">
             <li>${icon("calendar", 18)} Birkaç adımda online randevu</li>
@@ -62,7 +67,7 @@ export function renderAuthScreen(container, { mode = "login", notice = "", onDon
             <button class="btn btn-primary btn-block" id="authSubmit" type="submit">${isLogin ? "Giriş Yap" : "Hesap Oluştur"}</button>
           </form>
           <div id="guestBox"></div>
-          <p class="auth-legal"><a class="linklike" href="#gizlilik">Gizlilik ve KVKK</a></p>
+          <p class="auth-legal"><a class="linklike" href="#">Tanıtım sayfası</a> · <a class="linklike" href="#gizlilik">Gizlilik ve KVKK</a></p>
           <p class="auth-switch">${isLogin
             ? 'Hesabınız yok mu? <button class="linklike" data-mode="register">Kayıt olun</button>'
             : 'Zaten hesabınız var mı? <button class="linklike" data-mode="login">Giriş yapın</button>'}</p>
@@ -88,8 +93,7 @@ export function renderAuthScreen(container, { mode = "login", notice = "", onDon
     document.getElementById("guestBtn").onclick = async (e) => {
       const gb = e.currentTarget; clearInvalid(); err.hidden = true; gb.disabled = true;
       try {
-        await applyAuthResponse(await api("POST", "/auth/guest", undefined, { auth: false }));
-        toast("Demo hesabınız hazır. İyi gezintiler!");
+        await startGuest();
         onDone();
       } catch (ex) { showErr(ex.message); gb.disabled = false; }
     };
@@ -140,7 +144,7 @@ export async function loadProfile() {
   const admin = isAdmin();
   const guest = isGuest();
   c.innerHTML = `
-    <div class="head-row"><div class="section-head"><span class="micro">Hesabım</span><h1>Profil</h1></div></div>
+    <div class="head-row"><div class="section-head"><h1>Profil</h1></div></div>
     <div class="profile-grid">
       <div class="card">
         <div class="card-head"><h3>${icon("user", 18)} Kişisel Bilgiler</h3>${admin ? '<span class="chip">Yönetici</span>' : guest ? '<span class="chip">Misafir</span>' : ""}</div>

@@ -147,39 +147,7 @@ export async function loadAdminDashboard() {
       // günü geçmiş ama sonuçlandırılmamış onaylı işler: başlat / gelmedi / iptal kararı bekler
       api("GET", `/appointments${qs({ status: "ONAYLANDI", to: isoDate(yesterday), size: 5, sort: "appointmentDate,asc" })}`),
     ]);
-    const maxC = Math.max(1, ...Object.values(s.appointmentsByStatus));
-    const maxLoad = Math.max(1, ...s.mechanicLoad.map((m) => m.activeAppointments));
-    const todayTxt = new Date().toLocaleDateString("tr-TR", { weekday: "long", day: "numeric", month: "long" });
-    c.innerHTML = `
-      <div class="head-row"><div class="section-head"><span class="micro">${esc(todayTxt)}</span><h1>Yönetim Paneli</h1></div>
-        <button class="btn btn-primary" id="dNew">${icon("plus", 16)} Yeni Randevu</button></div>
-      <div class="stats">
-        <button class="stat stat-link" data-go="today"><div class="stat-ico">${icon("calendar", 22)}</div><div class="stat-val" data-count="${s.today}">0</div><div class="stat-lbl">Bugünkü randevu</div></button>
-        <button class="stat stat-link ${s.pendingApproval ? "attention" : ""}" data-go="pending"><div class="stat-ico">${icon("alert", 22)}</div><div class="stat-val" data-count="${s.pendingApproval}">0</div><div class="stat-lbl">Onay bekleyen</div></button>
-        <button class="stat stat-link" data-go="week"><div class="stat-ico">${icon("clock", 22)}</div><div class="stat-val" data-count="${s.next7Days}">0</div><div class="stat-lbl">Önümüzdeki 7 gün</div></button>
-        <div class="stat"><div class="stat-ico">${icon("trend", 22)}</div><div class="stat-val stat-money">${money(s.monthCompletedRevenue)}</div><div class="stat-lbl">Bu ay tamamlanan iş tutarı</div></div>
-      </div>
-      <div class="panel-grid">
-        <div class="stack">
-          ${overdue.totalElements ? `<div class="card"><div class="card-head"><h3>${icon("alert", 18)} Sonuç Bekleyenler <span class="muted" style="font-size:13px">(${overdue.totalElements})</span></h3><button class="btn btn-light btn-sm" id="dAllOverdue">Tümü ${icon("arrow", 14)}</button></div>
-            <div class="card-body"><p class="muted" style="margin:0 0 8px;font-size:13px">Günü geçti ama sonuçlanmadı: işi başlatın ya da “Gelmedi” / iptal olarak kapatın.</p>${overdue.content.map(scheduleRow).join("")}</div></div>` : ""}
-          <div class="card"><div class="card-head"><h3>${icon("calendar", 18)} Bugünün Programı</h3><span class="muted" style="font-size:13px">${s.todaySchedule.length} iş</span></div>
-            <div class="card-body">${s.todaySchedule.length ? s.todaySchedule.map(scheduleRow).join("") : emptyState("Bugün için planlanmış randevu yok.")}</div></div>
-          <div class="card"><div class="card-head"><h3>${icon("alert", 18)} Onay Bekleyenler</h3><button class="btn btn-light btn-sm" id="dAllPending">Tümü ${icon("arrow", 14)}</button></div>
-            <div class="card-body">${pending.content.length ? pending.content.map(scheduleRow).join("") : emptyState("Onay bekleyen randevu yok. 🎉")}</div></div>
-        </div>
-        <div class="stack">
-          <div class="card"><div class="card-head"><h3>Durum Dağılımı</h3></div>
-            <div class="card-body"><div class="chart">${STATUS_ORDER.map((k) => `
-              <div class="bar-row"><span class="lbl">${esc(STATUS_LABEL[k])}</span><div class="bar-track"><div class="bar-fill" data-w="${(s.appointmentsByStatus[k] / maxC) * 100}"></div></div><span class="cnt">${s.appointmentsByStatus[k]}</span></div>`).join("")}</div></div></div>
-          <div class="card"><div class="card-head"><h3>${icon("wrench", 18)} Usta İş Yükü</h3><span class="muted" style="font-size:13px">${s.availableMechanics}/${s.mechanics} müsait</span></div>
-            <div class="card-body">${s.mechanicLoad.length ? `<div class="chart">${s.mechanicLoad.map((m) => `
-              <div class="bar-row wide"><span class="lbl">${esc(m.name)}${m.available ? "" : ' <span class="muted">(meşgul)</span>'}</span><div class="bar-track"><div class="bar-fill" data-w="${(m.activeAppointments / maxLoad) * 100}"></div></div><span class="cnt">${m.activeAppointments}</span></div>`).join("")}</div>` : emptyState("Henüz usta yok.")}</div></div>
-          <div class="mini-stats"><span class="chip">${icon("users", 14)} ${s.customers} müşteri</span><span class="chip">${icon("car", 14)} ${s.vehicles} araç</span></div>
-        </div>
-      </div>`;
-    $$("[data-count]").forEach((el) => countUp(el, +el.dataset.count));
-    requestAnimationFrame(() => $$(".bar-fill").forEach((b) => (b.style.width = b.dataset.w + "%")));
+    renderDashboard(c, s, pending, overdue, false);
     $("#dNew").onclick = () => createAppointmentDialog(loadAdminDashboard);
     $("#dAllPending").onclick = () => { listState.status = "BEKLEMEDE"; listState.preset = "all"; listState.page = 0; go("appointments"); };
     $$("[data-go]").forEach((b) => (b.onclick = () => { listState.page = 0; listState.status = b.dataset.go === "pending" ? "BEKLEMEDE" : ""; listState.preset = b.dataset.go === "today" ? "today" : b.dataset.go === "week" ? "week" : b.dataset.go === "pending" ? "all" : "upcoming"; go("appointments"); }));
@@ -189,8 +157,102 @@ export async function loadAdminDashboard() {
   } catch (e) { c.innerHTML = emptyState("Veriler yüklenemedi: " + e.message); }
 }
 
-/** Panel satırı: saat, müşteri/araç, hızlı eylemler. */
-function scheduleRow(a) {
+/**
+ * Misafir (demo) için "Servis Paneli": yönetim panelinin aynısı, yalnızca kendi randevularıyla ve salt okunur.
+ * Veri müşterinin kendi uç noktalarından gelir (sunucu başkasının kaydını zaten vermez); hiçbir eylem yoktur.
+ */
+export async function loadServicePreview() {
+  const c = $("#content");
+  try {
+    const [all, veh] = await Promise.all([
+      api("GET", `/appointments${qs({ size: 100, sort: "appointmentDate,asc" })}`),
+      api("GET", "/vehicles?size=1"),
+    ]);
+    const { s, pending, overdue } = previewData(all.content, veh.totalElements);
+    renderDashboard(c, s, pending, overdue, true);
+    $$("[data-goto]", c).forEach((b) => (b.onclick = () => go(b.dataset.goto)));
+  } catch (e) { c.innerHTML = emptyState("Veriler yüklenemedi: " + e.message); }
+}
+
+/** Panel verisini müşterinin kendi randevularından hesaplar (tanımlar /admin/stats ile aynı). */
+function previewData(list, vehicles) {
+  const today = todayIso();
+  const week = new Date(); week.setDate(week.getDate() + 7);
+  const weekEnd = isoDate(week);
+  const day = (a) => a.appointmentDate.slice(0, 10);
+  const live = (a) => a.status !== "IPTAL";
+  const pending = list.filter((a) => a.status === "BEKLEMEDE");
+  const overdue = list.filter((a) => a.status === "ONAYLANDI" && day(a) < today);
+  const load = new Map();
+  list.filter((a) => a.mechanicName && day(a) >= today && ["BEKLEMEDE", "ONAYLANDI", "DEVAM_EDIYOR"].includes(a.status))
+    .forEach((a) => load.set(a.mechanicName, (load.get(a.mechanicName) || 0) + 1));
+  return {
+    s: {
+      today: list.filter((a) => day(a) === today && live(a)).length,
+      pendingApproval: pending.length,
+      next7Days: list.filter((a) => day(a) >= today && day(a) < weekEnd && live(a)).length,
+      monthCompletedRevenue: list.filter((a) => a.status === "TAMAMLANDI" && day(a).slice(0, 7) === today.slice(0, 7))
+        .reduce((t, a) => t + (a.estimatedCost || 0), 0),
+      appointmentsByStatus: Object.fromEntries(STATUS_ORDER.map((k) => [k, list.filter((a) => a.status === k).length])),
+      todaySchedule: list.filter((a) => day(a) === today && live(a)),
+      mechanicLoad: [...load].map(([name, n]) => ({ name, available: true, activeAppointments: n })),
+      vehicles,
+    },
+    pending: { content: pending.slice(0, 5), totalElements: pending.length },
+    overdue: { content: overdue.slice(0, 5), totalElements: overdue.length },
+  };
+}
+
+/** Panel çizimi. `preview`: misafirin salt okunur önizlemesi (eylem, yönetici bağlantısı ve kadro sayıları yok). */
+function renderDashboard(c, s, pending, overdue, preview) {
+  const maxC = Math.max(1, ...Object.values(s.appointmentsByStatus));
+  const maxLoad = Math.max(1, ...s.mechanicLoad.map((m) => m.activeAppointments));
+  const todayTxt = new Date().toLocaleDateString("tr-TR", { weekday: "long", day: "numeric", month: "long" });
+  const row = (a) => scheduleRow(a, preview);
+  const stat = (go, ico, value, label, attention) => {
+    const inner = `<div class="stat-ico">${icon(ico, 22)}</div><div class="stat-val" data-count="${value}">0</div><div class="stat-lbl">${label}</div>`;
+    return preview ? `<div class="stat">${inner}</div>` : `<button class="stat stat-link ${attention ? "attention" : ""}" data-go="${go}">${inner}</button>`;
+  };
+  const more = (id) => preview
+    ? `<button class="btn btn-light btn-sm" data-goto="appointments">Randevularım ${icon("arrow", 14)}</button>`
+    : `<button class="btn btn-light btn-sm" id="${id}">Tümü ${icon("arrow", 14)}</button>`;
+  c.innerHTML = `
+    <div class="head-row"><div class="section-head"><h1>${preview ? "Servis Paneli" : "Yönetim Paneli"}</h1>
+        <p class="head-sub">${preview
+          ? "Servis ekibinin gördüğü panel, sizin randevularınızla. Onay, usta ataması ve tamamlama servisin işidir; bu demoda talebiniz yaklaşık bir dakika içinde otomatik onaylanır."
+          : esc(todayTxt)}</p></div>
+      ${preview ? `<button class="btn btn-primary" data-goto="booking">${icon("plus", 16)} Randevu Al</button>` : `<button class="btn btn-primary" id="dNew">${icon("plus", 16)} Yeni Randevu</button>`}</div>
+    <div class="stats">
+      ${stat("today", "calendar", s.today, "Bugünkü randevu")}
+      ${stat("pending", "alert", s.pendingApproval, "Onay bekleyen", s.pendingApproval)}
+      ${stat("week", "clock", s.next7Days, "Önümüzdeki 7 gün")}
+      <div class="stat"><div class="stat-ico">${icon("trend", 22)}</div><div class="stat-val stat-money">${money(s.monthCompletedRevenue)}</div><div class="stat-lbl">Bu ay tamamlanan iş tutarı</div></div>
+    </div>
+    <div class="panel-grid">
+      <div class="stack">
+        ${overdue.totalElements ? `<div class="card"><div class="card-head"><h3>${icon("alert", 18)} Sonuç Bekleyenler <span class="muted" style="font-size:13px">(${overdue.totalElements})</span></h3>${more("dAllOverdue")}</div>
+          <div class="card-body"><p class="muted" style="margin:0 0 8px;font-size:13px">${preview ? "Günü geçti ama sonuçlanmadı: servis işi başlatır ya da “Gelmedi” olarak kapatır." : "Günü geçti ama sonuçlanmadı: işi başlatın ya da “Gelmedi” / iptal olarak kapatın."}</p>${overdue.content.map(row).join("")}</div></div>` : ""}
+        <div class="card"><div class="card-head"><h3>${icon("calendar", 18)} Bugünün Programı</h3><span class="muted" style="font-size:13px">${s.todaySchedule.length} iş</span></div>
+          <div class="card-body">${s.todaySchedule.length ? s.todaySchedule.map(row).join("") : emptyState("Bugün için planlanmış randevu yok.")}</div></div>
+        <div class="card"><div class="card-head"><h3>${icon("alert", 18)} Onay Bekleyenler</h3>${more("dAllPending")}</div>
+          <div class="card-body">${pending.content.length ? pending.content.map(row).join("") : emptyState("Onay bekleyen randevu yok.")}</div></div>
+      </div>
+      <div class="stack">
+        <div class="card"><div class="card-head"><h3>Durum Dağılımı</h3></div>
+          <div class="card-body"><div class="chart">${STATUS_ORDER.map((k) => `
+            <div class="bar-row"><span class="lbl">${esc(STATUS_LABEL[k])}</span><div class="bar-track"><div class="bar-fill" data-w="${(s.appointmentsByStatus[k] / maxC) * 100}"></div></div><span class="cnt">${s.appointmentsByStatus[k]}</span></div>`).join("")}</div></div></div>
+        <div class="card"><div class="card-head"><h3>${icon("wrench", 18)} Usta İş Yükü</h3>${preview ? "" : `<span class="muted" style="font-size:13px">${s.availableMechanics}/${s.mechanics} müsait</span>`}</div>
+          <div class="card-body">${s.mechanicLoad.length ? `<div class="chart">${s.mechanicLoad.map((m) => `
+            <div class="bar-row wide"><span class="lbl">${esc(m.name)}${m.available ? "" : ' <span class="muted">(meşgul)</span>'}</span><div class="bar-track"><div class="bar-fill" data-w="${(m.activeAppointments / maxLoad) * 100}"></div></div><span class="cnt">${m.activeAppointments}</span></div>`).join("")}</div>` : emptyState(preview ? "Yaklaşan işinize henüz usta atanmadı." : "Henüz usta yok.")}</div></div>
+        <div class="mini-stats">${preview ? "" : `<span class="chip">${icon("users", 14)} ${s.customers} müşteri</span>`}<span class="chip">${icon("car", 14)} ${s.vehicles} araç</span></div>
+      </div>
+    </div>`;
+  $$("[data-count]").forEach((el) => countUp(el, +el.dataset.count));
+  requestAnimationFrame(() => $$(".bar-fill").forEach((b) => (b.style.width = b.dataset.w + "%")));
+}
+
+/** Panel satırı: saat, müşteri/araç, hızlı eylemler (önizlemede eylem yok). */
+function scheduleRow(a, preview = false) {
   const p = dateParts(a.appointmentDate);
   const next = (STATUS_FLOW[a.status] || []).filter((t) => t !== "IPTAL")[0];
   const label = { ONAYLANDI: "Onayla", DEVAM_EDIYOR: "Başlat", TAMAMLANDI: "Tamamla" }[next];
@@ -199,8 +261,8 @@ function scheduleRow(a) {
     <div class="sched-main"><div class="sched-title">${esc(a.customerName)} · <span class="plate-inline">${esc(a.vehiclePlate)}</span></div>
       <div class="muted" style="font-size:13px">${esc(SERVICE_LABEL[a.serviceType])} · ${a.mechanicName ? esc(a.mechanicName) : '<span class="warn-text">Usta atanmadı</span>'}</div></div>
     ${statusBadge(a.status)}
-    <span class="row-actions">${next ? `<button class="btn btn-primary btn-sm" data-act="adv" data-to="${next}" data-id="${a.id}">${label}</button>` : ""}${noShowBtn(a)}
-      <button class="icon-btn" title="Detay" aria-label="Detay" data-act="manage" data-id="${a.id}">${icon("eye", 16)}</button></span></div>`;
+    ${preview ? "" : `<span class="row-actions">${next ? `<button class="btn btn-primary btn-sm" data-act="adv" data-to="${next}" data-id="${a.id}">${label}</button>` : ""}${noShowBtn(a)}
+      <button class="icon-btn" title="Detay" aria-label="Detay" data-act="manage" data-id="${a.id}">${icon("eye", 16)}</button></span>`}</div>`;
 }
 
 /* ===========================================================
@@ -231,7 +293,7 @@ export async function loadAdminAppointments() {
     const statusPills = ["", ...STATUS_ORDER].map((s) => `<button class="pill ${s === listState.status ? "active" : ""}" data-st="${s}" aria-pressed="${s === listState.status}">${s ? esc(STATUS_LABEL[s]) : "Tüm durumlar"}</button>`).join("");
     const presetPills = PRESETS.map(([k, l]) => `<button class="pill pill-soft ${k === listState.preset ? "active" : ""}" data-pr="${k}" aria-pressed="${k === listState.preset}">${l}</button>`).join("");
     const mechSel = `<select class="select select-sm" id="fMech" aria-label="Usta filtresi"><option value="">Tüm ustalar</option>${mechanicsCache.map((m) => `<option value="${m.id}" ${String(m.id) === String(listState.mechanicId) ? "selected" : ""}>${esc(m.firstName)} ${esc(m.lastName)}</option>`).join("")}</select>`;
-    c.innerHTML = `${viewHead("Yönetim", "Randevu Yönetimi", "aNew", "Yeni Randevu")}
+    c.innerHTML = `${viewHead("Randevular", "aNew", "Yeni Randevu")}
       <div class="filters">
         <div class="pills">${statusPills}</div>
         <div class="filters-row"><div class="pills">${presetPills}</div>${mechSel}${searchBox("fQ", listState.q, "Plaka, müşteri, telefon ara…")}</div>

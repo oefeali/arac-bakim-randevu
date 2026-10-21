@@ -75,8 +75,7 @@ export async function loadCustomerHome() {
     const next = active[0];
     c.innerHTML = `
       <section class="welcome">
-        <span class="micro">Hoş geldiniz</span>
-        <h1>Merhaba, ${esc(session.user.firstName || fullName())} 👋</h1>
+        <h1>Merhaba, ${esc(session.user.firstName || fullName())}</h1>
         <p>Aracınızın bakım randevularını buradan oluşturun ve takip edin.</p>
         <div class="hero-cta">
           <button class="btn btn-primary" id="hBook">${icon("plus", 16)} Randevu Al</button>
@@ -123,7 +122,7 @@ export async function loadMyAppointments() {
       loadCutoff(),
     ]);
     const pills = ["", ...STATUS_ORDER].map((s) => `<button class="pill ${s === apptState.status ? "active" : ""}" data-st="${s}" aria-pressed="${s === apptState.status}">${s ? STATUS_LABEL[s] : "Tümü"}</button>`).join("");
-    c.innerHTML = `${viewHead("Randevularım", "Servis Randevularım", "addAppt", "Yeni Randevu")}
+    c.innerHTML = `${viewHead("Randevularım", "addAppt", "Yeni Randevu")}
       <div class="toolbar"><div class="pills">${pills}</div></div>
       ${data.content.length ? `<div class="acards">${data.content.map(apptCard).join("")}</div>` : emptyState(apptState.status ? "Bu duruma uygun randevu yok." : "Henüz randevunuz yok.", addBtn("emptyBook", "İlk randevumu al"))}
       <div id="apptPager"></div>`;
@@ -205,7 +204,7 @@ export async function loadMyVehicles() {
   const c = $("#content");
   try {
     const data = await api("GET", `/vehicles${qs({ page: vehState.page, size: PAGE_SIZE, sort: "id" })}`);
-    c.innerHTML = `${viewHead("Araçlarım", "Kayıtlı Araçlarım", "addVeh", "Yeni Araç")}
+    c.innerHTML = `${viewHead("Araçlarım", "addVeh", "Yeni Araç")}
       ${data.content.length ? `<div class="grid">${data.content.map((v, i) => vehCard(v, i, { book: true })).join("")}</div>` : emptyState("Henüz araç eklemediniz.", addBtn("emptyVeh", "İlk aracımı ekle"))}
       <div id="vehPager"></div>`;
     const reload = () => loadMyVehicles();

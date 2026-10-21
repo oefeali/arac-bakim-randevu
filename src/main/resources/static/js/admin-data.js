@@ -16,7 +16,7 @@ export async function loadCustomers() {
   const c = $("#content");
   try {
     const data = await api("GET", `/customers${qs({ page: custState.page, size: PAGE_SIZE, sort: "id", q: custState.q })}`);
-    c.innerHTML = `${viewHead("Müşteriler", "Müşteri Kayıtları", "addCust", "Yeni Müşteri")}
+    c.innerHTML = `${viewHead("Müşteriler", "addCust", "Yeni Müşteri")}
       <div class="toolbar">${searchBox("cQ", custState.q, "Ad, telefon veya e-posta ara…")}</div>
       ${data.content.length ? `<div class="grid">${data.content.map(custCard).join("")}</div>` : emptyState(custState.q ? "Aramaya uyan müşteri yok." : "Henüz müşteri yok.", custState.q ? "" : addBtn("emptyCust", "İlk müşteriyi ekle"))}<div id="custPager"></div>`;
     wireSearch("cQ", (q) => { custState.q = q; custState.page = 0; loadCustomers().then(refocus("cQ")); });
@@ -94,7 +94,7 @@ export async function loadVehicles() {
   const c = $("#content");
   try {
     const data = await api("GET", `/vehicles${qs({ page: vehState.page, size: PAGE_SIZE, sort: "id", q: vehState.q })}`);
-    c.innerHTML = `${viewHead("Araçlar", "Araç Filosu", "addVeh", "Yeni Araç")}
+    c.innerHTML = `${viewHead("Araçlar", "addVeh", "Yeni Araç")}
       <div class="toolbar">${searchBox("vQ", vehState.q, "Plaka, marka, model veya sahip ara…")}</div>
       ${data.content.length ? `<div class="grid">${data.content.map((v, i) => vehCard(v, i, { admin: true })).join("")}</div>` : emptyState(vehState.q ? "Aramaya uyan araç yok." : "Henüz araç yok.", vehState.q ? "" : addBtn("emptyVeh", "İlk aracı ekle"))}<div id="vehPager"></div>`;
     const reload = () => loadVehicles();
@@ -124,7 +124,7 @@ export async function loadMechanics() {
   try {
     const path = mechState.only ? "/mechanics/available" : "/mechanics";
     const data = await api("GET", `${path}${qs({ page: mechState.page, size: PAGE_SIZE, sort: "id" })}`);
-    c.innerHTML = `${viewHead("Ustalar", "Teknisyen Kadrosu", "addMech", "Yeni Usta")}
+    c.innerHTML = `${viewHead("Ustalar", "addMech", "Yeni Usta")}
       <div class="toolbar"><div class="pills">
         <button class="pill ${!mechState.only ? "active" : ""}" data-only="0">Tüm ustalar</button>
         <button class="pill ${mechState.only ? "active" : ""}" data-only="1">Sadece müsait</button></div></div>
@@ -184,7 +184,7 @@ export async function loadUsers() {
   const c = $("#content");
   try {
     const data = await api("GET", `/admin/users${qs({ page: userState.page, size: 12, sort: "id", q: userState.q })}`);
-    c.innerHTML = `${viewHead("Hesaplar", "Kullanıcılar")}
+    c.innerHTML = `${viewHead("Kullanıcılar")}
       <div class="toolbar">${searchBox("uQ", userState.q, "E-posta veya müşteri adı ara…")}</div>
       ${data.content.length ? `<div class="table-wrap"><table class="table">
         <thead><tr><th>E-posta</th><th>Müşteri</th><th>Rol</th><th>Kayıt</th><th>Durum</th><th class="actions-col">İşlem</th></tr></thead>

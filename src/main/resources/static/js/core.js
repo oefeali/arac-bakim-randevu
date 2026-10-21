@@ -6,6 +6,15 @@ export const API = "/api/v1";
 export const PAGE_SIZE = 9;
 
 export const SERVICE_LABEL = { PERIYODIK_BAKIM: "Periyodik Bakım", ARIZA: "Arıza", LASTIK: "Lastik", KAPORTA: "Kaporta", MUAYENE: "Muayene" };
+/** Hizmet kataloğu: tanıtım sayfası ve randevu sihirbazı aynı bilgiyi gösterir (demo onay ücretleri bu aralıklardadır).
+    shortcut: fiyatlar ön yüzde sabit; servis kendi fiyatlarını yönetecekse sunucuya (app.site) taşınmalı. */
+export const SERVICES = {
+  PERIYODIK_BAKIM: { icon: "wrench", desc: "Yağ, filtre ve genel kontrol; üretici bakım aralıklarına uygun.", time: "2–3 saat", price: "2.500–4.500 ₺" },
+  ARIZA: { icon: "alert", desc: "Arıza tespiti; onarım ücreti tespitten sonra onayınıza sunulur.", time: "1 saat (tespit)", price: "Tespit 750 ₺" },
+  LASTIK: { icon: "disc", desc: "Lastik değişimi (lastik bedeli dahil), balans ve rot ayarı.", time: "1 saat", price: "1.000–9.000 ₺" },
+  KAPORTA: { icon: "droplet", desc: "Çizik onarımı, boya rötuş ve gövde işlemleri.", time: "1–5 gün", price: "3.000 ₺'den" },
+  MUAYENE: { icon: "clipboard", desc: "Araç muayenesi öncesi eksiksiz kontrol.", time: "1 saat", price: "1.000–1.500 ₺" },
+};
 export const STATUS_LABEL = { BEKLEMEDE: "Beklemede", ONAYLANDI: "Onaylandı", DEVAM_EDIYOR: "Devam Ediyor", TAMAMLANDI: "Tamamlandı", IPTAL: "İptal", GELMEDI: "Gelmedi" };
 export const STATUS_ORDER = ["BEKLEMEDE", "ONAYLANDI", "DEVAM_EDIYOR", "TAMAMLANDI", "IPTAL", "GELMEDI"];
 /** Sunucudaki durum makinesinin aynası (yalnızca buton göstermek için; asıl kural sunucudadır). */
@@ -293,8 +302,8 @@ export function wireCombo(id, source, opts = {}) {
 }
 
 /* ---------- Sayfa bileşenleri ---------- */
-export function viewHead(micro, title, btnId, btnLabel) {
-  return `<div class="head-row"><div class="section-head"><span class="micro">${esc(micro)}</span><h1>${esc(title)}</h1></div>${btnId ? `<button class="btn btn-primary" id="${btnId}">${icon("plus", 16)} ${esc(btnLabel)}</button>` : ""}</div>`;
+export function viewHead(title, btnId, btnLabel) {
+  return `<div class="head-row"><div class="section-head"><h1>${esc(title)}</h1></div>${btnId ? `<button class="btn btn-primary" id="${btnId}">${icon("plus", 16)} ${esc(btnLabel)}</button>` : ""}</div>`;
 }
 export const skeleton = (tall) => `<div class="skeleton-grid" aria-busy="true" aria-label="Yükleniyor">${Array.from({ length: 6 }).map(() => `<div class="sk ${tall ? "tall" : ""}"></div>`).join("")}</div>`;
 export const emptyState = (txt, btn) => `<div class="empty">${icon("inbox", 46)}<p>${esc(txt)}</p>${btn || ""}</div>`;

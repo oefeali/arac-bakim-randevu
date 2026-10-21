@@ -2,19 +2,12 @@
    RANDEVU AL sihirbazı (müşteri): Araç → Servis → Tarih/Saat → Onay
    Saat dilimleri ve doluluk SUNUCUDAN gelir (/appointments/slots); istemci yalnızca gösterir.
    =========================================================== */
-import { $, $$, api, addBtn, emptyState, esc, go, icon, isoDate, SERVICE_LABEL, toast, val } from "./core.js";
+import { $, $$, api, addBtn, emptyState, esc, go, icon, isoDate, SERVICE_LABEL, SERVICES, toast, val } from "./core.js";
 import { vehicleForm } from "./vehicle-ui.js";
 
 /** Başka sayfalardan ("Araçlarım → Randevu Al") araç ön seçimi için. */
 export const bookingPreset = { vehicleId: null };
 
-const SERVICES_META = {
-  PERIYODIK_BAKIM: { icon: "wrench", desc: "Yağ, filtre ve genel kontrol — fabrika periyotlarına uygun." },
-  ARIZA: { icon: "alert", desc: "Uzman tespit ve onarım. Şeffaf maliyet bildirimi." },
-  LASTIK: { icon: "disc", desc: "Lastik değişimi, balans ve rot ayarı." },
-  KAPORTA: { icon: "droplet", desc: "Çizik onarımı, boya rötuş ve gövde işlemleri." },
-  MUAYENE: { icon: "clipboard", desc: "Periyodik muayene öncesi tam kontrol." },
-};
 const REASON_TEXT = { GECMIS: "Geçmiş saat", DOLU: "Bu saat dolu", ARAC_MESGUL: "Aracınızın bu saatte randevusu var", UZAK: "Çok ileri tarih" };
 const BOOK_STEPS = ["Araç", "Servis", "Tarih & Saat", "Onay"];
 
@@ -46,7 +39,7 @@ function stepperHtml() {
 function render() {
   $("#content").innerHTML = `
     <div class="wizard">
-      <div class="section-head" style="text-align:center;margin-bottom:32px"><span class="micro">Randevu</span><h1 style="font-size:38px">Yeni Servis Randevusu</h1></div>
+      <div class="section-head" style="text-align:center;margin-bottom:32px"><h1 style="font-size:38px">Yeni Servis Randevusu</h1></div>
       ${stepperHtml()}
       <div id="wizBody"></div>
     </div>`;
@@ -90,7 +83,8 @@ function stepService() {
     <h2>Hangi hizmet?</h2><p class="sub">Aracınız için sunduğumuz servis türlerinden birini seçin.</p>
     <div class="svc-grid">${Object.keys(SERVICE_LABEL).map((s) => `
       <button class="svc-card ${st.serviceType === s ? "sel" : ""}" data-svc="${s}" aria-pressed="${st.serviceType === s}">
-        <div class="svc-ico">${icon(SERVICES_META[s].icon, 26)}</div><h4>${SERVICE_LABEL[s]}</h4><p>${SERVICES_META[s].desc}</p></button>`).join("")}</div>
+        <div class="svc-ico">${icon(SERVICES[s].icon, 26)}</div><h4>${SERVICE_LABEL[s]}</h4><p>${SERVICES[s].desc}</p>
+        <div class="svc-meta">${esc(SERVICES[s].time)} · ${esc(SERVICES[s].price)}</div></button>`).join("")}</div>
     ${foot(!!st.serviceType)}</div>`;
   $$(".svc-card").forEach((b) => (b.onclick = () => { st.serviceType = b.dataset.svc; stepService(); }));
   $("#wNext").onclick = () => gotoStep(2);
@@ -158,12 +152,13 @@ function stepConfirm() {
   const v = st.vehicles.find((x) => x.id === st.vehicleId);
   const dateTxt = new Date(st.date + "T12:00:00").toLocaleDateString("tr-TR", { day: "2-digit", month: "long", year: "numeric", weekday: "long" });
   $("#wizBody").innerHTML = `<div class="wizard-step">
-    <h2>Randevuyu onaylayın</h2><p class="sub">Bilgileri kontrol edip randevunuzu oluşturun. Servisimiz talebinizi onayladığında bilgilendirileceksiniz.</p>
+    <h2>Randevuyu onaylayın</h2><p class="sub">Bilgileri kontrol edip randevunuzu oluşturun. Servis talebinizi onayladığında durumu ve ücreti Randevularım sayfasında görürsünüz.</p>
     <div class="summary">
       <div class="sum-row"><span class="k">Araç</span><span class="v">${v ? `${esc(v.brand)} ${esc(v.model)} · ${esc(v.plate)}` : "—"}</span></div>
       <div class="sum-row"><span class="k">Servis Türü</span><span class="v">${esc(SERVICE_LABEL[st.serviceType] || "—")}</span></div>
       <div class="sum-row"><span class="k">Tarih</span><span class="v">${esc(dateTxt)}</span></div>
       <div class="sum-row"><span class="k">Saat</span><span class="v">${esc(st.time)}</span></div>
+      <div class="sum-row"><span class="k">Tahmini ücret</span><span class="v">${esc(SERVICES[st.serviceType] ? SERVICES[st.serviceType].price : "—")}<br><span class="muted" style="font-size:13px;font-weight:400">kesin ücret onayda bildirilir</span></span></div>
     </div>
     <div class="field" style="margin-top:28px"><label for="bkDesc">Açıklama (opsiyonel)</label>
       <textarea class="input" id="bkDesc" maxlength="500" placeholder="Sorununuzu veya beklentinizi kısaca yazın…">${esc(st.description)}</textarea></div>

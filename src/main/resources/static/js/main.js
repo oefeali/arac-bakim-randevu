@@ -4,11 +4,12 @@
    NOT: Menü gizlemek güvenlik DEĞİL, kullanım kolaylığıdır; asıl yetkilendirme sunucudadır (403/404).
    =========================================================== */
 import { $, api, esc, go, icon, initials, qs, setUnauthorizedHandler, skeleton } from "./core.js";
-import { fullName, isAdmin, isGuest, loadProfile, logout, renderAuthScreen, restoreSession, session } from "./auth.js";
+import { fullName, isAdmin, isGuest, loadProfile, logout, renderAuthScreen, restoreSession, session, startGuest } from "./auth.js";
+import { renderLanding } from "./landing.js";
 import { renderPrivacy } from "./privacy.js";
 import { loadBooking } from "./booking.js";
 import { loadCustomerHome, loadMyAppointments, loadMyVehicles } from "./customer.js";
-import { loadAdminAppointments, loadAdminDashboard } from "./admin.js";
+import { loadAdminAppointments, loadAdminDashboard, loadServicePreview } from "./admin.js";
 import { loadCustomers, loadMechanics, loadUsers, loadVehicles } from "./admin-data.js";
 
 /** Görünüm tablosu: hangi rol hangi sayfayı, hangi başlıkla görür. */
@@ -20,6 +21,7 @@ const VIEWS = {
   mechanics: { ADMIN: ["Ustalar", loadMechanics] },
   users: { ADMIN: ["Kullanıcılar", loadUsers] },
   booking: { CUSTOMER: ["Randevu Al", loadBooking] },
+  servis: { CUSTOMER: ["Servis Paneli", loadServicePreview] }, // yalnızca misafir (demo) menüsünde
   profile: { ADMIN: ["Profil", loadProfile], CUSTOMER: ["Profil", loadProfile] },
   gizlilik: { ADMIN: ["Gizlilik / KVKK", () => renderPrivacy($("#content"))], CUSTOMER: ["Gizlilik / KVKK", () => renderPrivacy($("#content"))] },
 };
@@ -29,7 +31,8 @@ let current = "dashboard";
 let pendingCount = 0;
 
 const role = () => (session.user ? session.user.role : null);
-const viewFor = (name) => (VIEWS[name] && VIEWS[name][role()]) || null;
+const viewFor = (name) => (name === "servis" && !isGuest() ? null : (VIEWS[name] && VIEWS[name][role()]) || null);
+const navFor = () => (isGuest() ? [...NAV.CUSTOMER, "servis"] : NAV[role()]);
 
 /* ---------- Demo şeridi (yalnızca misafir hesabında) ---------- */
 function renderDemoBanner() {
@@ -38,8 +41,10 @@ function renderDemoBanner() {
   if (!isGuest()) { el.hidden = true; el.innerHTML = ""; return; }
   el.hidden = false;
   el.innerHTML = `<div class="demo-banner-in">${icon("alert", 16)}
-    <span><strong>Demo modu:</strong> misafir hesabındasınız; verileriniz birkaç saat sonra otomatik silinir.</span>
-    <button class="linklike" id="demoSignup" type="button">Kendi hesabımı oluştur</button></div>`;
+    <span><strong>Demo hesabı:</strong> talepleriniz yaklaşık bir dakikada otomatik onaylanır.</span>
+    <span class="demo-links"><button class="linklike" id="demoPanel" type="button">Servis Paneli</button>
+      <button class="linklike" id="demoSignup" type="button">Kendi hesabımı oluştur</button></span></div>`;
+  document.getElementById("demoPanel").onclick = () => go("servis");
   document.getElementById("demoSignup").onclick = () => signupFromGuest();
 }
 function signupFromGuest() { logout(); history.replaceState(null, "", "#"); showAuth("register"); }
@@ -48,13 +53,21 @@ function signupFromGuest() { logout(); history.replaceState(null, "", "#"); show
 function renderNav() {
   const nav = $("#nav");
   renderDemoBanner();
-  if (!session.user) { nav.innerHTML = ""; return; }
-  const items = NAV[role()].map((k) => {
+  if (!session.user) {
+    nav.innerHTML = document.body.classList.contains("is-landing")
+      ? `<button class="nav-item" data-auth="login">Giriş Yap</button><button class="nav-item cta" data-auth="register">Kayıt Ol</button>` : "";
+    $("#navUser").innerHTML = "";
+    return;
+  }
+  const items = navFor().map((k) => {
     const badge = k === "appointments" && isAdmin() && pendingCount > 0 ? `<span class="nav-badge" title="Onay bekleyen">${pendingCount}</span>` : "";
     return `<button class="nav-item ${k === current ? "active" : ""}" data-view="${k}" ${k === current ? 'aria-current="page"' : ""}>${esc(VIEWS[k][role()][0])}${badge}</button>`;
   }).join("");
   const cta = isAdmin() ? "" : `<button class="nav-item cta ${current === "booking" ? "active" : ""}" data-view="booking">${icon("plus", 16)} Randevu Al</button>`;
-  nav.innerHTML = items + cta + userMenu();
+  nav.innerHTML = items + cta;
+  $("#navUser").innerHTML = userMenu(); // menü satırı telefonda kaydırılır; açılır hesap menüsü onun dışında kalmalı
+  const active = nav.querySelector(".nav-item.active");
+  if (active && nav.scrollWidth > nav.clientWidth) nav.scrollLeft = active.offsetLeft - nav.offsetLeft - 16;
 }
 function userMenu() {
   const u = session.user;
@@ -113,11 +126,26 @@ function showPublicPrivacy() {
   document.body.classList.remove("is-auth");
   document.title = "Gizlilik / KVKK — AutoServis";
   renderNav();
-  renderPrivacy($("#content"), { onBack: () => { history.replaceState(null, "", "#"); showAuth("login"); } });
+  renderPrivacy($("#content"), { onBack: () => showLanding() });
+}
+
+/** Girişsiz ilk ekran: hizmetler, fiyatlar, saatler; demo açıksa tek tıkla misafir girişi. */
+function showLanding() {
+  document.body.classList.remove("is-auth");
+  document.body.classList.add("is-landing");
+  document.title = "AutoServis — Araç Servis Randevu";
+  if (location.hash) history.replaceState(null, "", location.pathname);
+  renderNav();
+  renderLanding($("#content"), {
+    onAuth: (mode) => showAuth(mode),
+    onGuest: async () => { await startGuest(); start(); },
+  });
 }
 
 function showAuth(mode = "login", notice = "") {
+  document.body.classList.remove("is-landing");
   document.body.classList.add("is-auth");
+  history.replaceState(null, "", mode === "register" ? "#kayit" : "#giris");
   document.title = "Giriş — AutoServis";
   renderNav();
   renderAuthScreen($("#content"), {
@@ -127,21 +155,28 @@ function showAuth(mode = "login", notice = "") {
 }
 
 async function start() {
-  document.body.classList.remove("is-auth");
+  document.body.classList.remove("is-auth", "is-landing");
   await refreshPending();
   const wanted = location.hash.replace("#", "");
   show(wanted && viewFor(wanted) ? wanted : "dashboard");
 }
 
 /* ---------- Olaylar ---------- */
-document.getElementById("nav").addEventListener("click", (e) => { const b = e.target.closest("[data-view]"); if (b) go(b.dataset.view); });
-document.getElementById("brand").addEventListener("click", () => { if (session.user) go("dashboard"); });
-document.getElementById("brand").addEventListener("keydown", (e) => { if ((e.key === "Enter" || e.key === " ") && session.user) { e.preventDefault(); go("dashboard"); } });
+const onNavClick = (e) => {
+  const a = e.target.closest("[data-auth]"); if (a) { showAuth(a.dataset.auth); return; }
+  const b = e.target.closest("[data-view]"); if (b) go(b.dataset.view);
+};
+document.getElementById("nav").addEventListener("click", onNavClick);
+document.getElementById("navUser").addEventListener("click", onNavClick);
+const goHome = () => (session.user ? go("dashboard") : showLanding());
+document.getElementById("brand").addEventListener("click", goHome);
+document.getElementById("brand").addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); goHome(); } });
 window.addEventListener("hashchange", () => {
   const h = location.hash.replace("#", "");
   if (session.user) show(h || "dashboard");
   else if (h === "gizlilik") showPublicPrivacy();
-  else if (!document.body.classList.contains("is-auth")) showAuth("login");
+  else if (h === "giris" || h === "kayit") { if (!document.body.classList.contains("is-auth")) showAuth(h === "kayit" ? "register" : "login"); }
+  else showLanding();
 });
 document.addEventListener("account-deleted", () => { history.replaceState(null, "", "#"); showAuth("login", "Hesabınız ve tüm verileriniz silindi."); });
 document.addEventListener("session-changed", () => { renderNav(); bindUserMenu(); });
@@ -156,7 +191,9 @@ document.addEventListener("data-changed", () => {
 setUnauthorizedHandler(() => { if (session.user) { logout(); showAuth("login", "Oturumunuz sona erdi. Lütfen tekrar giriş yapın."); } });
 
 (async function boot() {
-  if (await restoreSession()) start();
-  else if (location.hash === "#gizlilik") showPublicPrivacy();
-  else showAuth("login");
+  if (await restoreSession()) { start(); return; }
+  const h = location.hash.replace("#", "");
+  if (h === "gizlilik") showPublicPrivacy();
+  else if (h === "giris" || h === "kayit") showAuth(h === "kayit" ? "register" : "login");
+  else showLanding();
 })();
