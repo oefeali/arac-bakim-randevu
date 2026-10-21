@@ -9,6 +9,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.availability.AvailabilityChangeEvent;
+import org.springframework.boot.availability.ReadinessState;
+import org.springframework.context.ApplicationContext;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
@@ -40,6 +43,25 @@ class DemoProfileIntegrationTest {
     @Autowired AppUserRepository users;
     @Autowired CustomerRepository customers;
     @Autowired MechanicRepository mechanics;
+    @Autowired ApplicationContext context;
+
+    @Test
+    @DisplayName("acilis bitmeden (ornek veri yuklenmeden) gelen API istegi 503 + Retry-After alir, veri yazilmaz")
+    void apiRefusedUntilStartupFinished() throws Exception {
+        long before = customers.count();
+        AvailabilityChangeEvent.publish(context, ReadinessState.REFUSING_TRAFFIC);
+        try {
+            MvcResult r = mvc.perform(post("/api/v1/auth/guest")).andReturn();
+            assertThat(r.getResponse().getStatus()).isEqualTo(503);
+            assertThat(r.getResponse().getHeader("Retry-After")).isNotBlank();
+            assertThat(customers.count()).as("misafir musterisi olusmamali").isEqualTo(before);
+            // statik dosyalar ve saglik ucu acik kalir (Render saglik kontrolu)
+            assertThat(mvc.perform(get("/actuator/health")).andReturn().getResponse().getStatus()).isNotEqualTo(503);
+        } finally {
+            AvailabilityChangeEvent.publish(context, ReadinessState.ACCEPTING_TRAFFIC);
+        }
+        assertThat(mvc.perform(get("/api/v1/public/site")).andReturn().getResponse().getStatus()).isEqualTo(200);
+    }
 
     @Test
     @DisplayName("demo profili: yonetici ve bilinen parolali hesap YOK; ornek usta/musteri verisi var")
