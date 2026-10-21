@@ -4,7 +4,11 @@ import com.beykent.servisrandevu.dto.request.UserEnabledRequest;
 import com.beykent.servisrandevu.dto.response.AdminStatsResponse;
 import com.beykent.servisrandevu.dto.response.AdminUserResponse;
 import com.beykent.servisrandevu.dto.response.PageResponse;
+import com.beykent.servisrandevu.dto.response.TemporaryPasswordResponse;
 import com.beykent.servisrandevu.service.AdminService;
+import com.beykent.servisrandevu.service.PasswordRecoveryService;
+import org.springframework.http.CacheControl;
+import org.springframework.web.bind.annotation.PostMapping;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -31,9 +35,20 @@ import org.springframework.web.bind.annotation.RestController;
 public class AdminController {
 
     private final AdminService adminService;
+    private final PasswordRecoveryService passwordRecovery;
 
-    public AdminController(AdminService adminService) {
+    public AdminController(AdminService adminService, PasswordRecoveryService passwordRecovery) {
         this.adminService = adminService;
+        this.passwordRecovery = passwordRecovery;
+    }
+
+    @PostMapping("/users/{id}/temporary-password")
+    @Operation(summary = "Gecici parola uret (parola yalnizca bu yanitta bir kez gorunur; kullanici ilk giriste degistirir). "
+            + "Misafir hesabi ve kendi hesabiniz icin 409.")
+    public ResponseEntity<TemporaryPasswordResponse> temporaryPassword(@PathVariable Long id) {
+        return ResponseEntity.ok()
+                .cacheControl(CacheControl.noStore())
+                .body(new TemporaryPasswordResponse(passwordRecovery.issueTemporaryPassword(id)));
     }
 
     @GetMapping("/stats")

@@ -44,6 +44,9 @@ public interface AppUserRepository extends JpaRepository<AppUser, Long>, JpaSpec
 
     Optional<AppUser> findByCustomerId(Long customerId);
 
+    /** Parola sifirlama jetonunun ozetiyle hesap (ozet benzersiz rastgele degerden uretilir). */
+    Optional<AppUser> findByResetTokenHash(String resetTokenHash);
+
     void deleteByCustomerId(Long customerId);
 
     @Override

@@ -25,6 +25,7 @@ public final class UserMapper {
                 .phone(c != null ? c.getPhone() : null)
                 .address(c != null ? c.getAddress() : null)
                 .guest(user.isGuest())
+                .mustChangePassword(user.isMustChangePassword())
                 .build();
     }
 }

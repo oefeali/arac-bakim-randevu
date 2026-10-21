@@ -2,6 +2,8 @@ package com.beykent.servisrandevu.config;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
+import com.beykent.servisrandevu.security.PasswordChangeRequiredInterceptor;
+import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.ResourceHandlerRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
@@ -19,6 +21,17 @@ public class WebConfig implements WebMvcConfigurer {
 
     @Value("${app.upload-dir:uploads}")
     private String uploadDir;
+
+    private final PasswordChangeRequiredInterceptor passwordChangeRequired;
+
+    public WebConfig(PasswordChangeRequiredInterceptor passwordChangeRequired) {
+        this.passwordChangeRequired = passwordChangeRequired;
+    }
+
+    @Override
+    public void addInterceptors(InterceptorRegistry registry) {
+        registry.addInterceptor(passwordChangeRequired).addPathPatterns("/api/**");
+    }
 
     @Override
     public void addResourceHandlers(ResourceHandlerRegistry registry) {

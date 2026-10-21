@@ -117,6 +117,12 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.FORBIDDEN, ex.getMessage(), request);
     }
 
+    /** Gecici parolayla girilmis hesap once parolasini degistirmeli -> 403 (sabit, guvenli mesaj). */
+    @ExceptionHandler(PasswordChangeRequiredException.class)
+    public ResponseEntity<ErrorResponse> handlePasswordChangeRequired(PasswordChangeRequiredException ex, HttpServletRequest request) {
+        return build(HttpStatus.FORBIDDEN, ex.getMessage(), request);
+    }
+
     // ---------------- Istek hatalari ----------------
 
     /** Bean Validation (@Valid) hatalari -> 400 Bad Request, alan bazli detayli */

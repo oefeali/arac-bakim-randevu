@@ -27,4 +27,7 @@ public class AdminUserResponse {
 
     private Long customerId;
     private String customerName;
+
+    /** Demo misafir hesabi (gecici parola uretilemez). */
+    private boolean guest;
 }

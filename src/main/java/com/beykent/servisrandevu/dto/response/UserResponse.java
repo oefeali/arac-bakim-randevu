@@ -30,4 +30,7 @@ public class UserResponse {
 
     /** Herkese acik demodaki gecici misafir hesabi mi (arayuz bazi alanlari gizler; asil sinir sunucudadir). */
     private boolean guest;
+
+    /** Yonetici gecici parola verdi: once parola degistirilmeli (diger API'ler 403). */
+    private boolean mustChangePassword;
 }

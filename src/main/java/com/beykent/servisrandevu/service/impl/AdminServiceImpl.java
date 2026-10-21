@@ -198,6 +198,7 @@ public class AdminServiceImpl implements AdminService {
                 .createdAt(u.getCreatedAt())
                 .customerId(c != null ? c.getId() : null)
                 .customerName(c != null ? c.getFirstName() + " " + c.getLastName() : null)
+                .guest(u.isGuest())
                 .build();
     }
 }
