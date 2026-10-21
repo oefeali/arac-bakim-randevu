@@ -11,7 +11,7 @@ the shop's admin approves requests, assigns mechanics and runs the day from a ma
 ![Java 17](https://img.shields.io/badge/Java-17-orange)
 ![Spring Boot 3.5](https://img.shields.io/badge/Spring%20Boot-3.5-6db33f)
 ![Spring Security](https://img.shields.io/badge/Spring%20Security-JWT-6db33f)
-![Tests](https://img.shields.io/badge/tests-200%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/tests-225%20passing-brightgreen)
 ![Coverage](https://img.shields.io/badge/coverage-94%25-brightgreen)
 ![License MIT](https://img.shields.io/badge/license-MIT-blue)
 
@@ -92,7 +92,10 @@ Run it yourself or deploy your own copy (Render blueprint included): [docs/DEPLO
 **Customer portal**
 - Register / sign in, profile, password change, **privacy (KVKK) page and self-service account deletion** (photos included)
 - Manage their own vehicles (photo upload) and see each vehicle's service history
-- **Step-by-step booking wizard** — vehicle → service → date & time → confirm. Slot availability comes **from the server**; full / past slots can't be picked
+- **Step-by-step booking wizard** — vehicle → service → date & time → confirm. Slot availability comes **from the server** for the chosen
+  service's full duration (with the estimated end time); full / past slots can't be picked
+- **Transparent price:** the shop's parts and labour lines with the **final price** (sum of approved lines) next to the estimate; extra work the
+  shop proposes waits for the customer's **approve / reject** — nothing unapproved is done or charged
 - Edit an appointment while it is *pending*, cancel it, and follow a progress bar, the assigned mechanic and the shop's service note
 - **Inspection / service reminders:** optional next-inspection date, next-service date and km per vehicle; "due in 12 days" / "overdue"
   badges on the vehicle card and a home-page card with a one-tap booking shortcut (30 days or 1,000 km ahead)
@@ -106,6 +109,10 @@ Run it yourself or deploy your own copy (Render blueprint included): [docs/DEPLO
   and **jobs awaiting an outcome** — approved bookings from earlier days to start or close as a no-show
 - **Management table:** filter by status / period / mechanic, search by plate, customer or phone; inline *Approve → Start → Complete → Cancel*;
   approve with mechanic + price + customer note in one step
+- **Weekly calendar:** mechanics × days for any week, job cards (time range, plate, service, status), closed days and lunch break marked,
+  multi-day jobs on every day they cover; a click opens the booking. Scrolls horizontally on phones
+- **Line items:** add parts / labour to a booking, optionally as *extra work* that needs the customer's approval; final price = approved lines
+- **Mechanic suggestion:** mechanics whose specialization fits the service are listed first; a mismatch shows a warning (not a hard rule)
 - Book on behalf of a customer (phone calls), manage customers, vehicles and mechanics (server-side search, pagination), enable / disable accounts
 - **Temporary password** for a customer who forgot theirs: shown once, stored hashed, the user must change it at first sign-in
 - Dashboard list of vehicles whose **inspection or service is due** within 30 days or overdue, with phone numbers to call
@@ -117,8 +124,11 @@ Run it yourself or deploy your own copy (Render blueprint included): [docs/DEPLO
 
 **Booking rules** (enforced on the server, configurable)
 - Opening hours 09:00–18:00, hourly slots, 12:00–13:00 lunch break, **Sundays closed**, at most 60 days ahead
-- One vehicle can't hold two bookings at the same time — **a cancelled booking frees its slot**
-- Slots per hour = number of **available mechanics**; a mechanic can't hold two jobs at once; **no mechanic, no start**
+- **Each service has a duration:** maintenance 2 h, diagnosis / tyres / inspection 1 h, bodywork **2 working days**. A job takes consecutive
+  working slots, skipping the lunch break and closed days and continuing at the next opening (a 17:00 maintenance also holds 09:00 next day)
+- Capacity, vehicle and mechanic checks cover **every slot of the job**: jobs per slot ≤ **available mechanics**; a vehicle or a mechanic can't
+  be in two overlapping jobs; **a cancelled booking frees all its slots**; **no mechanic, no start**
+- Line items of a finished booking never change; a booking can't be completed while extra work awaits the customer's answer
 - State machine `BEKLEMEDE → ONAYLANDI → DEVAM_EDIYOR → TAMAMLANDI` (cancel from any active state); final states never change
 - **Nothing stays "active" forever:** a request nobody approved is cancelled automatically once its day is over, a past day can't be
   approved, and an approved booking the customer missed is closed as **`GELMEDI` (no-show)**
@@ -213,6 +223,8 @@ See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for configuration, reverse-proxy se
 | Cancel an appointment | ✅ *(pending; approved ≥ 2 h before)* | ✅ | ✅ |
 | Approve · start · complete · no-show | ❌ | ❌ | ✅ |
 | Assign mechanic · price · customer note | ❌ | ❌ | ✅ |
+| Add / delete line items | ❌ `403` | ❌ `403` | ✅ *(not on finished bookings)* |
+| Approve / reject extra work | ✅ *(own, once)* | ✅ | ❌ `403` |
 | Delete an appointment | ❌ | ❌ | ✅ *(pending / cancelled)* |
 | Vehicles: add / edit / delete | ✅ *(own; can't delete if it has history)* | ✅ *(max 4; preset pictures)* | ✅ *(can't delete with active appointments)* |
 | Upload photos · change password · delete account | ✅ | ❌ `403` | — |
@@ -230,8 +242,8 @@ Interactive docs at **`/swagger-ui.html`** (first `POST /api/v1/auth/login`, the
 |---|---|---|
 | Auth | `POST /auth/register` · `POST /auth/login` · `POST /auth/guest` *(demo only, else `404`)* · `POST /auth/password/forgot` *(always `202`)* · `POST /auth/password/reset` | public |
 | Me | `GET·PUT·DELETE /auth/me` · `POST /auth/password` | signed in |
-| Appointments | `GET·POST /appointments` · `GET·PUT /appointments/{id}` · `PATCH /{id}/status` · `GET /slots?date=&vehicleId=` · `GET /{id}/calendar.ics` | customer (own) / admin |
-| Appointments (admin) | `PATCH /appointments/{id}/manage` · `DELETE /appointments/{id}` | admin |
+| Appointments | `GET·POST /appointments` · `GET·PUT /appointments/{id}` · `PATCH /{id}/status` · `GET /slots?date=&vehicleId=&serviceType=&appointmentId=` · `GET /{id}/calendar.ics` · `GET /{id}/items` · `PATCH /{id}/items/{itemId}/decision` *(customer)* | customer (own) / admin |
+| Appointments (admin) | `PATCH /appointments/{id}/manage` · `DELETE /appointments/{id}` · `POST /{id}/items` · `DELETE /{id}/items/{itemId}` | admin |
 | Vehicles | `GET·POST /vehicles?q=` · `GET·PUT·DELETE /vehicles/{id}` · `GET /vehicles/{id}/appointments` | customer (own) / admin |
 | Upload | `POST /uploads` | signed in |
 | Customers · Mechanics | `/customers/**` · `/mechanics/**` (`?q=`, pagination) | admin |
@@ -239,7 +251,7 @@ Interactive docs at **`/swagger-ui.html`** (first `POST /api/v1/auth/login`, the
 | Public | `GET /public/site` · `GET /actuator/health` | everyone |
 
 Errors share one shape: `{ timestamp, status, error, message, path, validationErrors? }` — `400` validation · `401` not signed in · `403` forbidden ·
-`404` not found · `409` business rule / conflict · `413` body too large · `415` wrong content type · `429` too many attempts.
+`404` not found · `409` business rule / conflict · `413` body too large · `415` wrong content type · `429` too many attempts · `503` the server is still starting (`Retry-After`).
 
 ## Security
 
@@ -266,14 +278,14 @@ Residual risks (no e-mail verification, in-memory rate limits for a single node,
 ## Tests
 
 ```bash
-./mvnw verify        # 200 tests + coverage report (target/site/jacoco/index.html)
+./mvnw verify        # 225 tests + coverage report (target/site/jacoco/index.html)
 ```
 
 **~94 % line coverage.** Unit tests (booking rules with a fixed `Clock`, state machine, policy, plate normalisation, login/rate limits, upload signatures);
 full-stack integration tests through MockMvc with the **real JWT flow** (roles, **customer-to-customer isolation**, lifecycle, capacity and mechanic
 conflicts, delete guards, search scope, statistics, KVKK deletion); **attacker-style security tests** (forged tokens, IDOR sweep, mass assignment,
 lockout bypass, oversized bodies, path traversal); **demo-mode tests** (guest is never admin, guests can't see each other, quotas, closed actions,
-expiry clean-up, IP / global caps, the `demo` profile has no known accounts); and **concurrency tests** (parallel bookings). Tests use an
+expiry clean-up, IP / global caps, the `demo` profile has no known accounts); and **concurrency tests** (parallel bookings, including multi-slot jobs). Tests use an
 in-memory database and never touch your data.
 
 ## Documentation

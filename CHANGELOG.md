@@ -3,6 +3,46 @@
 All notable changes are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project
 uses [Semantic Versioning](https://semver.org/). *(Türkçe özet her sürümün başındadır.)*
 
+## [1.5.0] — 2026-10-21
+
+**TR:** "Atölyenin gerçek zamanı" paketi: hizmete göre süre (bakım 2 saat, kaporta 2 iş günü) ve tüm dilimlerde kapasite / usta / araç
+denetimi, uzmanlığa göre usta önerisi, yöneticiye haftalık usta × gün takvimi, iş kalemleri ve müşterinin ek iş onayı (nihai ücret). Ayrıca demo
+profilinde soğuk başlangıçta uygulamayı düşürebilen açılış hatası düzeltildi. Plan: [docs/plans/2026-10-21-paket-d.md](docs/plans/2026-10-21-paket-d.md).
+
+### Fixed
+- **Startup race (demo profile):** Tomcat accepted requests before the `ApplicationRunner`s finished. A guest login that arrived while the sample
+  data was loading took customer id 1, `seed.sql` then failed on its fixed ids and the runner error stopped the application (Render cold start).
+  `StartupGateFilter` answers `/api/**` with `503` + `Retry-After: 5` until the readiness state is `ACCEPTING_TRAFFIC`; static files and
+  `/actuator/health` stay open. The browser client waits and retries, and a failed session restore only drops the token on `401`/`403`.
+
+### Added
+- **Service durations:** maintenance 120 min, diagnosis / tyres / inspection 60 min, bodywork 960 min (2 working days). A job takes consecutive
+  working slots, skipping the lunch break and closed days and continuing at the next opening. Capacity (available mechanics), vehicle overlap and
+  mechanic overlap are checked on **every** slot (`WorkshopSchedule`), still under the booking lock. Responses carry the computed `endDate`; the
+  `.ics` end follows it.
+- `GET /appointments/slots?serviceType=&appointmentId=`: availability for the whole duration of the chosen service, `endsAt` per slot; the
+  booking being edited does not block itself (ownership-checked, `404` otherwise).
+- **Mechanic suggestion:** `ServiceType.specialties` (e.g. tyres → "Lastik", bodywork → "Kaporta"/"Boya"); matching mechanics are listed first
+  with a warning on a mismatch, and demo auto-approval prefers a free matching mechanic. Not enforced.
+- **Weekly calendar** (admin menu "Takvim"): mechanics (plus "Atanmamış") × days, job cards with time range, plate, service and status badge,
+  closed days and lunch break marked, multi-day jobs on each day; clicking opens the booking dialog. Uses the existing list endpoint.
+- **Line items and customer approval:** `GET /appointments/{id}/items`, `POST /appointments/{id}/items` and
+  `DELETE /appointments/{id}/items/{itemId}` (admin), `PATCH /appointments/{id}/items/{itemId}/decision` (owner customer, once). Responses include
+  `finalCost` (sum of approved items, `null` without items) and `pendingItemCount`. A finished booking's items never change (`409`); a booking can't be
+  completed while extra work awaits an answer (`409`). Demo auto-approval adds a labour line and a pending extra so visitors see the flow.
+- 25 tests (225 total, ~94 % line coverage): duration model edges (lunch, closing, closed day, two days), overlap rules, slot picker, cancel frees
+  slots, concurrent multi-slot bookings, specialist preference, line-item security and money rules, startup gate.
+
+### Changed
+- `PERIYODIK_BAKIM` now reserves 2 hours instead of 1 and `KAPORTA` 2 working days. The integration-test helper books the one-slot `MUAYENE` so the
+  older tests keep testing what they were written for.
+- Service catalogue texts: maintenance "2 saat", bodywork "2 iş günü" (shown = reserved).
+
+### Upgrade notes
+- Only a new table (`appointment_items`) is created by `ddl-auto=update`; no column or enum value is added to existing tables. Verified on an
+  existing H2 file database. Existing bookings are evaluated with the new durations (see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)).
+- Known limit: the dashboard's "completed this month" total still sums estimated prices, not final prices.
+
 ## [1.4.0] — 2026-10-21
 
 **TR:** "Randevudan sonra da bilgilendir" paketi: muayene/bakım hatırlatıcısı, takvime ekle (`.ics`), e-posta bildirimleri (onay, 24 saat

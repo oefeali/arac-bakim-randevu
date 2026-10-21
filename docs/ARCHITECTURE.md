@@ -69,10 +69,26 @@ süresi dolan misafirleri (`createdAt + guest-ttl-hours`) verileriyle siler. Kap
 `ServiceAppointmentServiceImpl` sistemin kural merkezidir:
 
 - `BookingPolicy`: çalışma saati, öğle arası, kapalı gün, azami ileri tarih (`app.booking.*`); zaman `Clock` bean'inden okunur (testte sabitlenir).
-- **Çakışma:** aynı araç aynı saatte iki *iptal-dışı* randevu alamaz; **iptal saati serbest bırakır.**
-- **Kapasite:** bir saat dilimindeki randevu sayısı müsait usta sayısıyla sınırlıdır; aynı usta aynı saatte iki işte olamaz; ustasız iş başlatılamaz.
+- **Süre modeli (1.5.0):** her `ServiceType` bir iş süresi taşır (bakım 120 dk, arıza/lastik/muayene 60 dk, kaporta 960 dk = 2 iş günü).
+  `BookingPolicy.occupiedSlots(başlangıç, tür)` işi ardışık **çalışma dilimlerine** yayar: öğle arası ve kapalı günler atlanır, güne sığmayan kısım
+  sonraki iş gününün açılışından devam eder. Bitiş **saklanmaz** (başlangıç + türden hesaplanır; yanıtta `endDate`), böylece şema değişmez ve
+  çalışma saati ayarı değişse de dolu dilimler tutarlı kalır.
+- **Doluluk (`WorkshopSchedule`):** aday işler tek sorguyla gelir — başlangıcı `[ilk dilim − lookbackDays, son dilim]` aralığında olan iptal-dışı
+  randevular (`lookbackDays` = ⌈en uzun iş / günlük dilim⌉ × 7 + 1: her iş günü en kötü 7 takvim günü sürer). Kesişim Java'da hesaplanır:
+  - **Kapasite:** işin kapladığı **her dilimde** iş sayısı < müsait usta sayısı (en az 1).
+  - **Çakışma:** aynı araç ya da aynı usta üst üste binen iki işte olamaz; **iptal edilen iş sorguya girmez, dilimlerini kendiliğinden bırakır.**
+  - Ustasız iş başlatılamaz. `GET /appointments/slots?serviceType=` aynı hesabı her başlangıç saati için yapar (ekranda boş görünen saat `409` vermez).
+- **Uzmanlık:** `ServiceType.specialties` ile ustanın serbest metin uzmanlığı eşleştirilir; yalnızca öneri (arayüzde sıralama + uyarı, demo
+  otomatik onayında tercih). Atama zorunlu değildir.
+- **İş kalemleri:** `appointment_items` (parça/işçilik, `BigDecimal` tutar, `ONAYLANDI`/`ONAY_BEKLIYOR`/`REDDEDILDI`). Randevu yanıtındaki
+  `finalCost` (onaylı toplam) ve `pendingItemCount` `@Formula` alt sorgusuyla aynı SELECT'te gelir (listede N+1 yok). Kalem işlemleri randevu satırını
+  kilitler; bekleyen ek iş varken `TAMAMLANDI` reddedilir; sonuçlanmış randevunun kalemleri değişmez.
 - **Yarış durumu:** "say, sonra ekle" kontrolü tek başına yetmez (ölçüldü: 8 eşzamanlı istek kapasiteyi aşıyordu). Zamanlamayı etkileyen işlemler `booking_lock` satırını `SELECT … FOR UPDATE` ile alır. **Kilit sırası sabit: önce zamanlama kilidi, sonra randevu satırı** — yeni bir yazma yolu eklerseniz bu sırayı bozmayın (kilitlenme riski).
 - Durum değiştirme ve düzenleme ayrıca randevu satırını kilitler (`findByIdForUpdate`).
+- **Açılış kapısı:** Spring Boot Tomcat'i `ApplicationRunner`'lardan (şema göçleri, yönetici hesabı, örnek veri) önce açar. `StartupGateFilter`,
+  hazırlık durumu `ACCEPTING_TRAFFIC` olana kadar `/api/**` isteklerine `503 + Retry-After` döner (statik dosyalar ve sağlık ucu açık); ön yüzün
+  `api()` istemcisi bu yanıtı birkaç kez bekleyip yeniden dener. Aksi halde demo profilinde örnek veri yüklenirken gelen misafir girişi `seed.sql`'in
+  sabit id'leriyle çakışıp uygulamayı durduruyordu.
 
 ## Hata modeli
 

@@ -141,6 +141,11 @@ Hesap bazlı tavan (20 hata) vekil zincirinden bağımsız olarak her zaman koru
   `next_service_date`, `next_service_mileage`, `service_appointments.reminder_sent_at`, `users.reset_token_hash`, `reset_token_expires_at` (hepsi boş
   olabilir) ve `users.must_change_password` (`false` varsayılanıyla). Enum sütunlarına dokunulmadı. Mevcut bir H2 dosya veritabanında denendi.
   Yükseltmeden sonra ilk hatırlatma turu ~2 dakika sonra çalışır: önümüzdeki 24 saatteki onaylı randevular için bir kez hatırlatma üretilir.
+- **1.5.0 (hizmet süresi, iş kalemleri, takvim):** yalnızca **yeni tablo** `appointment_items` eklenir (`ddl-auto=update`); mevcut tablolara sütun
+  ya da enum değeri eklenmez, elle göç gerekmez. Mevcut bir H2 dosya veritabanında açılış denendi. **Davranış değişikliği:** kapasite artık hizmet
+  süresine göre hesaplanır (bakım 2 saat, kaporta 2 iş günü). Eski randevular yeni süreyle değerlendirilir; bu yüzden geçmişte kabul edilmiş üst üste
+  binen işler takvimde yan yana görünebilir (silinmez, yalnızca yeni randevu o dilimlere alınamaz). Uygulama açılırken birkaç saniye `/api/**`
+  istekleri `503 + Retry-After: 5` alır; tarayıcı arayüzü bekleyip yeniden dener, sağlık ucu (`/actuator/health`) etkilenmez.
 
 ## Sağlık ve izleme
 

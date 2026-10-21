@@ -11,7 +11,7 @@ servis yöneticisi talepleri onaylar, usta atar ve günü bir yönetim panelinde
 ![Java 17](https://img.shields.io/badge/Java-17-orange)
 ![Spring Boot 3.5](https://img.shields.io/badge/Spring%20Boot-3.5-6db33f)
 ![Spring Security](https://img.shields.io/badge/Spring%20Security-JWT-6db33f)
-![Testler](https://img.shields.io/badge/test-200%20ge%C3%A7iyor-brightgreen)
+![Testler](https://img.shields.io/badge/test-225%20ge%C3%A7iyor-brightgreen)
 ![Kapsam](https://img.shields.io/badge/kapsam-94%25-brightgreen)
 ![Lisans MIT](https://img.shields.io/badge/lisans-MIT-blue)
 
@@ -91,7 +91,10 @@ Kendiniz çalıştırabilir ya da kendi kopyanızı yayınlayabilirsiniz (Render
 **Müşteri portalı**
 - Kayıt / giriş, profil, parola değiştirme, **gizlilik (KVKK) sayfası ve kendi hesabını kalıcı silme** (fotoğraflar dâhil)
 - Kendi araçlarını yönetme (fotoğraf yükleme) ve her aracın servis geçmişi
-- **Adım adım randevu sihirbazı:** araç → hizmet → tarih/saat → onay. Saat doluluğu **sunucudan** gelir; dolu / geçmiş saatler seçilemez
+- **Adım adım randevu sihirbazı:** araç → hizmet → tarih/saat → onay. Saat doluluğu seçilen hizmetin **tüm süresine** göre **sunucudan**
+  gelir (tahmini bitiş saatiyle); dolu / geçmiş saatler seçilemez
+- **Şeffaf ücret:** servisin parça ve işçilik kalemleri, tahmini ücretin yanında **nihai ücret** (onaylı kalemlerin toplamı); servisin önerdiği
+  ek iş müşterinin **onay / ret** kararını bekler — onaylanmayan iş yapılmaz, ücrete eklenmez
 - *Beklemede* iken randevu düzenleme, iptal; ilerleme çubuğu, atanan usta ve **servis notu**
 - **Muayene / bakım hatırlatıcısı:** araç başına opsiyonel sonraki muayene tarihi, sonraki bakım tarihi ve km'si; araç kartında
   "12 gün içinde" / "gecikti" rozetleri, ana sayfada tek dokunuşla randevuya götüren kart (30 gün ya da 1.000 km kala)
@@ -105,6 +108,10 @@ Kendiniz çalıştırabilir ya da kendi kopyanızı yayınlayabilirsiniz (Render
   ve **sonuç bekleyenler** — günü geçmiş onaylı işler: başlatılır ya da "Gelmedi" olarak kapatılır
 - **Randevu yönetimi tablosu:** durum / dönem / usta filtresi, plaka-müşteri-telefon araması; satır içi *Onayla → Başlat → Tamamla → İptal*;
   onaylarken usta + ücret + müşteri notu tek adımda
+- **Haftalık takvim:** seçilen hafta için usta × gün; iş kartı (saat aralığı, plaka, hizmet, durum), kapalı gün ve öğle arası işaretli,
+  çok günlük iş kapladığı her günde; karta dokununca randevu açılır. Telefonda yatay kayar
+- **İş kalemleri:** randevuya parça / işçilik ekleme; istenirse müşteri onayı gereken *ek iş* olarak. Nihai ücret = onaylı kalemler
+- **Usta önerisi:** uzmanlığı hizmete uyan ustalar listenin başında; uymayan seçilirse uyarı (zorunlu kural değil)
 - Müşteri adına randevu (telefonla gelen talepler); müşteri, araç, usta yönetimi (sunucu taraflı arama, sayfalama); hesapları etkinleştir / devre dışı bırak
 - Parolasını unutan müşteriye **geçici parola**: bir kez gösterilir, özeti saklanır, kullanıcı ilk girişte değiştirmek zorundadır
 - Panelde **muayenesi veya bakımı** 30 gün içinde dolan ya da geciken araçlar (aramak için telefonlarıyla)
@@ -116,8 +123,11 @@ Kendiniz çalıştırabilir ya da kendi kopyanızı yayınlayabilirsiniz (Render
 
 **Randevu kuralları** (sunucuda uygulanır, yapılandırılabilir)
 - Çalışma saatleri 09:00–18:00, saatlik dilimler, 12:00–13:00 öğle arası, **pazar kapalı**, en fazla 60 gün ilerisi
-- Aynı araç aynı saate iki randevu alamaz — **iptal edilen randevu saati serbest bırakır**
-- Saat başına randevu = **müsait usta sayısı**; bir usta aynı anda iki işte olamaz; **ustasız iş başlatılamaz**
+- **Her hizmetin süresi var:** periyodik bakım 2 saat, arıza / lastik / muayene 1 saat, kaporta **2 iş günü**. İş ardışık çalışma dilimlerini
+  kaplar; öğle arası ve kapalı günler atlanır, sığmayan kısım sonraki açılışta devam eder (17:00 bakımı ertesi gün 09:00'u da tutar)
+- Kapasite, araç ve usta denetimi **işin tüm dilimlerinde**: dilim başına iş ≤ **müsait usta sayısı**; araç da usta da üst üste binen iki işte
+  olamaz; **iptal edilen randevu tüm dilimlerini serbest bırakır**; **ustasız iş başlatılamaz**
+- Sonuçlanmış randevunun kalemleri değişmez; müşterinin yanıtını bekleyen ek iş varken iş tamamlanamaz
 - Durum makinesi `BEKLEMEDE → ONAYLANDI → DEVAM_EDIYOR → TAMAMLANDI` (her aktif durumda iptal); son durumlar değişmez
 - **Hiçbir randevu sonsuza kadar "aktif" kalmaz:** kimsenin onaylamadığı talep, günü geçince otomatik iptal edilir; geçmiş güne onay
   verilemez; müşterinin gelmediği onaylı randevu **`GELMEDI`** olarak kapatılır
@@ -211,6 +221,8 @@ Yapılandırma, ters vekil ayarı (`TRUSTED_PROXIES`), yedekleme, yükseltme ve 
 | Randevu iptali | ✅ *(Beklemede; Onaylandı ise en geç 2 saat önce)* | ✅ | ✅ |
 | Onaylama · başlatma · tamamlama · gelmedi | ❌ | ❌ | ✅ |
 | Usta atama · ücret · müşteri notu | ❌ | ❌ | ✅ |
+| İş kalemi ekleme / silme | ❌ `403` | ❌ `403` | ✅ *(sonuçlanmamış randevuda)* |
+| Ek işi onaylama / reddetme | ✅ *(kendi, bir kez)* | ✅ | ❌ `403` |
 | Randevu silme | ❌ | ❌ | ✅ *(Beklemede / İptal)* |
 | Araç ekle / düzenle / sil | ✅ *(kendi; geçmişi olan silinemez)* | ✅ *(en fazla 4; hazır görseller)* | ✅ *(aktif randevusu olan silinemez)* |
 | Fotoğraf yükleme · parola değiştirme · hesap silme | ✅ | ❌ `403` | — |
@@ -228,8 +240,8 @@ Etkileşimli dokümantasyon: **`/swagger-ui.html`** (önce `POST /api/v1/auth/lo
 |---|---|---|
 | Kimlik | `POST /auth/register` · `POST /auth/login` · `POST /auth/guest` *(yalnızca demo, aksi halde `404`)* · `POST /auth/password/forgot` *(her zaman `202`)* · `POST /auth/password/reset` | herkes |
 | Hesabım | `GET·PUT·DELETE /auth/me` · `POST /auth/password` | giriş yapmış |
-| Randevu | `GET·POST /appointments` · `GET·PUT /appointments/{id}` · `PATCH /{id}/status` · `GET /slots?date=&vehicleId=` · `GET /{id}/calendar.ics` | müşteri (kendi) / yönetici |
-| Randevu (yönetici) | `PATCH /appointments/{id}/manage` · `DELETE /appointments/{id}` | yönetici |
+| Randevu | `GET·POST /appointments` · `GET·PUT /appointments/{id}` · `PATCH /{id}/status` · `GET /slots?date=&vehicleId=&serviceType=&appointmentId=` · `GET /{id}/calendar.ics` · `GET /{id}/items` · `PATCH /{id}/items/{itemId}/decision` *(müşteri)* | müşteri (kendi) / yönetici |
+| Randevu (yönetici) | `PATCH /appointments/{id}/manage` · `DELETE /appointments/{id}` · `POST /{id}/items` · `DELETE /{id}/items/{itemId}` | yönetici |
 | Araç | `GET·POST /vehicles?q=` · `GET·PUT·DELETE /vehicles/{id}` · `GET /vehicles/{id}/appointments` | müşteri (kendi) / yönetici |
 | Görsel | `POST /uploads` | giriş yapmış |
 | Müşteri · Usta | `/customers/**` · `/mechanics/**` (`?q=`, sayfalama) | yönetici |
@@ -237,7 +249,7 @@ Etkileşimli dokümantasyon: **`/swagger-ui.html`** (önce `POST /api/v1/auth/lo
 | Herkese açık | `GET /public/site` · `GET /actuator/health` | herkes |
 
 Hatalar tek biçimdedir: `{ timestamp, status, error, message, path, validationErrors? }` — `400` doğrulama · `401` oturum yok · `403` yetki yok ·
-`404` bulunamadı · `409` iş kuralı/çakışma · `413` gövde çok büyük · `415` yanlış içerik türü · `429` çok fazla deneme.
+`404` bulunamadı · `409` iş kuralı/çakışma · `413` gövde çok büyük · `415` yanlış içerik türü · `429` çok fazla deneme · `503` sunucu açılıyor (`Retry-After`).
 
 ## Güvenlik
 
@@ -264,14 +276,14 @@ Kalan riskler (e-posta doğrulaması yok, tek sunucu için bellek içi hız sın
 ## Testler
 
 ```bash
-./mvnw verify        # 200 test + kapsam raporu (target/site/jacoco/index.html)
+./mvnw verify        # 225 test + kapsam raporu (target/site/jacoco/index.html)
 ```
 
 **~%94 satır kapsamı.** Birim testleri (sabit `Clock` ile randevu kuralları, durum makinesi, politika, plaka normalizasyonu, giriş/hız sınırları, yükleme imzaları);
 MockMvc ile **gerçek JWT akışlı** tam yığın entegrasyon testleri (roller, **müşteriler arası izolasyon**, yaşam döngüsü, kapasite ve usta çakışmaları,
 silme korumaları, arama kapsamı, istatistikler, KVKK silme); **saldırgan gözüyle güvenlik testleri** (sahte jetonlar, IDOR taraması, toplu atama,
 kilit aşma, devasa gövdeler, yol gezintisi); **demo modu testleri** (misafir asla yönetici değil, misafirler birbirini göremez, kotalar, kapalı
-işlemler, süre dolumu temizliği, IP / genel tavanlar, `demo` profilinde bilinen hesap yok); **eşzamanlılık testleri** (paralel randevu).
+işlemler, süre dolumu temizliği, IP / genel tavanlar, `demo` profilinde bilinen hesap yok); **eşzamanlılık testleri** (çok dilimli işler dahil paralel randevu).
 Testler bellek içi veritabanı kullanır, verinize dokunmaz.
 
 ## Belgeler
