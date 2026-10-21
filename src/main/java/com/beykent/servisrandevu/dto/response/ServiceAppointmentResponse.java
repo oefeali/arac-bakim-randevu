@@ -24,6 +24,8 @@ public class ServiceAppointmentResponse {
 
     private Long id;
     private LocalDateTime appointmentDate;
+    /** Hesaplanan bitis: son kaplanan dilimin sonu (hizmet suresine gore). */
+    private LocalDateTime endDate;
     private ServiceType serviceType;
     private AppointmentStatus status;
     private String description;

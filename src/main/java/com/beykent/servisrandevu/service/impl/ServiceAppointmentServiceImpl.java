@@ -11,6 +11,7 @@ import com.beykent.servisrandevu.entity.Mechanic;
 import com.beykent.servisrandevu.entity.ServiceAppointment;
 import com.beykent.servisrandevu.entity.Vehicle;
 import com.beykent.servisrandevu.enums.AppointmentStatus;
+import com.beykent.servisrandevu.enums.ServiceType;
 import com.beykent.servisrandevu.exception.BusinessRuleException;
 import com.beykent.servisrandevu.exception.DuplicateResourceException;
 import com.beykent.servisrandevu.exception.ResourceNotFoundException;
@@ -24,6 +25,7 @@ import com.beykent.servisrandevu.security.CurrentUser;
 import com.beykent.servisrandevu.service.BookingPolicy;
 import com.beykent.servisrandevu.service.GuestPolicy;
 import com.beykent.servisrandevu.service.ServiceAppointmentService;
+import com.beykent.servisrandevu.service.WorkshopSchedule;
 import com.beykent.servisrandevu.notification.AppointmentMails;
 import com.beykent.servisrandevu.util.IcsCalendar;
 import org.springframework.context.ApplicationEventPublisher;
@@ -33,18 +35,15 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
 
 /**
  * Servis randevusu is mantigi uygulamasi - sistemin is kurallarinin merkezi.
@@ -54,9 +53,11 @@ import java.util.Set;
  *     <li><b>Sahiplik:</b> musteri yalnizca kendi araclarinin randevularini gorur/olusturur/iptal eder;
  *         baskasinin randevusu {@code 404} verir. Yonetici hepsini yonetir.</li>
  *     <li><b>Politika:</b> gecmis/uzak tarih, kapali gun ve calisma saati disi randevu alinamaz ({@link BookingPolicy}).</li>
- *     <li><b>Cakisma:</b> ayni arac ayni saatte iki (IPTAL disi) randevu alamaz; <b>iptal edilen randevu saati serbest birakir</b>.</li>
- *     <li><b>Kapasite:</b> bir saat diliminde en fazla musait usta sayisi kadar randevu.</li>
- *     <li><b>Usta:</b> yalnizca musait usta atanir; ayni usta ayni saatte iki is alamaz; usta atanmadan is baslatilamaz.</li>
+ *     <li><b>Sure:</b> is, hizmet turunun suresi kadar ardisik calisma dilimi kaplar ({@link BookingPolicy#occupiedSlots});
+ *         asagidaki uc kural isin TUM dilimlerinde denetlenir ({@link WorkshopSchedule}).</li>
+ *     <li><b>Cakisma:</b> ayni arac ust uste binen iki (IPTAL disi) randevu alamaz; <b>iptal edilen randevu dilimlerini serbest birakir</b>.</li>
+ *     <li><b>Kapasite:</b> bir dilimde en fazla musait usta sayisi kadar is.</li>
+ *     <li><b>Usta:</b> yalnizca musait usta atanir; ayni usta ust uste binen iki ise atanamaz; usta atanmadan is baslatilamaz.</li>
  *     <li>Randevu yalnizca BEKLEMEDE iken guncellenebilir; durum gecisleri {@code canTransitionTo} ile sinirlidir.</li>
  *     <li>Musteri yalnizca <b>iptal</b> edebilir (BEKLEMEDE/ONAYLANDI); ucret ve usta yalnizca yoneticidedir.</li>
  * </ol>
@@ -87,6 +88,7 @@ public class ServiceAppointmentServiceImpl implements ServiceAppointmentService 
     private final SiteProperties site;
     private final ApplicationEventPublisher events;
     private final AppointmentMails mails;
+    private final WorkshopSchedule schedule;
 
     public ServiceAppointmentServiceImpl(ServiceAppointmentRepository appointmentRepository,
                                          VehicleRepository vehicleRepository,
@@ -98,7 +100,9 @@ public class ServiceAppointmentServiceImpl implements ServiceAppointmentService 
                                          GuestPolicy guestPolicy,
                                          SiteProperties site,
                                          ApplicationEventPublisher events,
-                                         AppointmentMails mails) {
+                                         AppointmentMails mails,
+                                         WorkshopSchedule schedule) {
+        this.schedule = schedule;
         this.mails = mails;
         this.guestPolicy = guestPolicy;
         this.site = site;
@@ -124,8 +128,10 @@ public class ServiceAppointmentServiceImpl implements ServiceAppointmentService 
 
         guestPolicy.checkAppointmentQuota(vehicle.getCustomer().getId()); // yalnizca misafir hesaplarinda calisir
         bookingPolicy.assertBookable(date);
-        assertVehicleFree(vehicle.getId(), date, NO_EXCLUDE);
-        assertCapacity(date, NO_EXCLUDE);
+        List<LocalDateTime> slots = schedule.slotsOf(date, request.getServiceType());
+        WorkshopSchedule.Snapshot load = schedule.around(slots, NO_EXCLUDE);
+        assertVehicleFree(load, vehicle.getId(), slots, date);
+        assertCapacity(load, slots);
 
         ServiceAppointment appointment = appointmentMapper.toEntity(request);
         appointment.setVehicle(vehicle);
@@ -182,13 +188,20 @@ public class ServiceAppointmentServiceImpl implements ServiceAppointmentService 
 
         LocalDateTime date = request.getAppointmentDate();
         boolean timeChanged = !date.equals(appointment.getAppointmentDate());
+        // hizmet turu sureyi, dolayisiyla kaplanan dilimleri degistirir
+        boolean scheduleChanged = timeChanged || request.getServiceType() != appointment.getServiceType();
         boolean vehicleChanged = !vehicle.getId().equals(appointment.getVehicle().getId());
         if (timeChanged) {
             bookingPolicy.assertBookable(date);
-            assertCapacity(date, id);
         }
-        if (timeChanged || vehicleChanged) {
-            assertVehicleFree(vehicle.getId(), date, id);
+        List<LocalDateTime> slots = schedule.slotsOf(date, request.getServiceType());
+        WorkshopSchedule.Snapshot load = null;
+        if (scheduleChanged || vehicleChanged) {
+            load = schedule.around(slots, id);
+            if (scheduleChanged) {
+                assertCapacity(load, slots);
+            }
+            assertVehicleFree(load, vehicle.getId(), slots, date);
         }
 
         appointmentMapper.updateEntity(appointment, request);
@@ -197,10 +210,10 @@ public class ServiceAppointmentServiceImpl implements ServiceAppointmentService 
         if (currentUser.isAdmin()) {
             appointment.setEstimatedCost(request.getEstimatedCost());
             applyMechanic(appointment, request.getMechanicId());
-        } else if (timeChanged && appointment.getMechanic() != null) {
-            // musteri saati degistirdi: atanmis usta yeni saatte cakisiyorsa atama dusurulur
+        } else if (load != null && scheduleChanged && appointment.getMechanic() != null) {
+            // musteri saati/hizmeti degistirdi: atanmis usta yeni dilimlerde cakisiyorsa atama dusurulur
             Mechanic m = appointment.getMechanic();
-            if (!m.isAvailable() || appointmentRepository.existsMechanicBusy(m.getId(), date, id)) {
+            if (!m.isAvailable() || load.mechanicBusy(m.getId(), slots)) {
                 appointment.setMechanic(null);
             }
         }
@@ -318,47 +331,50 @@ public class ServiceAppointmentServiceImpl implements ServiceAppointmentService 
 
     @Override
     @Transactional(readOnly = true)
-    public SlotsResponse getSlots(LocalDate date, Long vehicleId) {
+    public SlotsResponse getSlots(LocalDate date, Long vehicleId, ServiceType serviceType, Long appointmentId) {
         LocalDate day = date != null ? date : bookingPolicy.now().toLocalDate();
         if (vehicleId != null) {
             findAccessibleVehicleOrThrow(vehicleId); // baskasinin araci icin bilgi sizdirma
         }
-
-        int capacity = (int) Math.max(1, mechanicRepository.countByAvailableTrue());
-        if (!bookingPolicy.isBusinessDay(day)) {
-            return SlotsResponse.builder().date(day).open(false).capacity(capacity).slots(List.of()).build();
+        long exclude = NO_EXCLUDE;
+        if (appointmentId != null) {
+            exclude = findAccessibleOrThrow(appointmentRepository.findById(appointmentId), appointmentId).getId();
         }
 
-        LocalDateTime dayStart = day.atStartOfDay();
-        LocalDateTime dayEnd = day.plusDays(1).atStartOfDay();
-        Map<LocalDateTime, Integer> taken = new HashMap<>();
-        for (LocalDateTime t : appointmentRepository.findTakenDates(dayStart, dayEnd)) {
-            taken.merge(t, 1, Integer::sum);
+        int capacity = schedule.capacity();
+        List<LocalTime> times = bookingPolicy.slotTimes();
+        boolean open = bookingPolicy.isBusinessDay(day);
+        if (!open || times.isEmpty()) {
+            return SlotsResponse.builder().date(day).open(open).capacity(capacity).slots(List.of()).build();
         }
-        Set<LocalDateTime> vehicleTaken = vehicleId == null ? Set.of()
-                : new HashSet<>(appointmentRepository.findVehicleTakenDates(vehicleId, dayStart, dayEnd));
+
+        List<List<LocalDateTime>> candidates = times.stream().map(t -> schedule.slotsOf(day.atTime(t), serviceType)).toList();
+        List<LocalDateTime> lastJob = candidates.get(candidates.size() - 1);
+        WorkshopSchedule.Snapshot load = schedule.load(day.atStartOfDay(), lastJob.get(lastJob.size() - 1).plusMinutes(1), exclude);
 
         LocalDateTime now = bookingPolicy.now();
         LocalDateTime limit = now.plusDays(bookingPolicy.maxAdvanceDays());
         List<SlotsResponse.Slot> slots = new ArrayList<>();
-        for (LocalTime time : bookingPolicy.slotTimes()) {
-            LocalDateTime dt = day.atTime(time);
-            int used = taken.getOrDefault(dt, 0);
+        for (int i = 0; i < times.size(); i++) {
+            LocalDateTime dt = day.atTime(times.get(i));
+            List<LocalDateTime> occupied = candidates.get(i);
+            int used = load.maxUsed(occupied);
             String reason = null;
             if (!dt.isAfter(now)) {
                 reason = "GECMIS";
             } else if (dt.isAfter(limit)) {
                 reason = "UZAK";
-            } else if (vehicleTaken.contains(dt)) {
+            } else if (vehicleId != null && load.vehicleBusy(vehicleId, occupied)) {
                 reason = "ARAC_MESGUL";
             } else if (used >= capacity) {
                 reason = "DOLU";
             }
             slots.add(SlotsResponse.Slot.builder()
-                    .time(time.toString())
+                    .time(times.get(i).toString())
                     .available(reason == null)
                     .remaining(Math.max(0, capacity - used))
                     .reason(reason)
+                    .endsAt(bookingPolicy.endOf(dt, serviceType))
                     .build());
         }
         return SlotsResponse.builder().date(day).open(true).capacity(capacity).slots(slots).build();
@@ -389,7 +405,7 @@ public class ServiceAppointmentServiceImpl implements ServiceAppointmentService 
                 "appointment-" + a.getId() + "@autoservis",
                 bookingPolicy.now().atZone(ZoneId.systemDefault()).toInstant(),
                 a.getAppointmentDate(),
-                a.getServiceType().durationMinutes(),
+                (int) Duration.between(a.getAppointmentDate(), bookingPolicy.endOf(a.getAppointmentDate(), a.getServiceType())).toMinutes(),
                 a.getServiceType().label() + " — " + v.getPlate() + " (" + site.name() + ")",
                 desc.toString(),
                 site.address(),
@@ -450,19 +466,20 @@ public class ServiceAppointmentServiceImpl implements ServiceAppointmentService 
         return vehicle;
     }
 
-    /** Ayni arac ayni saatte iki randevu alamaz (IPTAL edilenler yer tutmaz). */
-    private void assertVehicleFree(Long vehicleId, LocalDateTime date, long excludeId) {
-        if (appointmentRepository.existsVehicleBusy(vehicleId, date, excludeId)) {
+    /** Ayni arac ust uste binen iki randevu alamaz (IPTAL edilenler yer tutmaz). */
+    private void assertVehicleFree(WorkshopSchedule.Snapshot load, Long vehicleId, List<LocalDateTime> slots, LocalDateTime date) {
+        if (load.vehicleBusy(vehicleId, slots)) {
             throw new DuplicateResourceException(
-                    "Bu araç için seçilen tarih/saatte zaten bir randevu var: " + date);
+                    "Bu araç için seçilen zaman aralığında zaten bir randevu var: " + date);
         }
     }
 
-    /** Bir saat diliminde en fazla musait usta sayisi kadar randevu olabilir. */
-    private void assertCapacity(LocalDateTime date, long excludeId) {
-        long capacity = Math.max(1, mechanicRepository.countByAvailableTrue());
-        if (appointmentRepository.countTakenAt(date, excludeId) >= capacity) {
-            throw new BusinessRuleException("Seçilen saat dolu. Lütfen başka bir saat seçin.");
+    /** Isin kapladigi her dilimde en fazla musait usta sayisi kadar is olabilir. */
+    private void assertCapacity(WorkshopSchedule.Snapshot load, List<LocalDateTime> slots) {
+        if (load.maxUsed(slots) >= schedule.capacity()) {
+            throw new BusinessRuleException(slots.size() > 1
+                    ? "Seçilen saat bu hizmetin süresi için dolu. Lütfen başka bir saat seçin."
+                    : "Seçilen saat dolu. Lütfen başka bir saat seçin.");
         }
     }
 
@@ -484,11 +501,12 @@ public class ServiceAppointmentServiceImpl implements ServiceAppointmentService 
             throw new BusinessRuleException(
                     "%s %s şu an müsait değil.".formatted(mechanic.getFirstName(), mechanic.getLastName()));
         }
-        // Cakisma her zaman aranir: saat degismis olabilir
+        // Cakisma her zaman aranir (isin tum dilimlerinde): saat veya hizmet degismis olabilir
         long excludeId = appointment.getId() == null ? NO_EXCLUDE : appointment.getId();
-        if (appointmentRepository.existsMechanicBusy(mechanic.getId(), appointment.getAppointmentDate(), excludeId)) {
+        List<LocalDateTime> slots = schedule.slotsOf(appointment.getAppointmentDate(), appointment.getServiceType());
+        if (schedule.around(slots, excludeId).mechanicBusy(mechanic.getId(), slots)) {
             throw new DuplicateResourceException(
-                    "%s %s bu saatte başka bir işte görevli.".formatted(mechanic.getFirstName(), mechanic.getLastName()));
+                    "%s %s bu zaman aralığında başka bir işte görevli.".formatted(mechanic.getFirstName(), mechanic.getLastName()));
         }
         appointment.setMechanic(mechanic);
     }

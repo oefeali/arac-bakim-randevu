@@ -27,6 +27,7 @@ import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 
@@ -66,9 +67,10 @@ abstract class AppointmentServiceTestBase {
         BookingPolicy policy = new BookingPolicy(
                 new BookingProperties(9, 18, 60, 12, 13, Set.of(DayOfWeek.SUNDAY), 60, 2), clock);
         service = new ServiceAppointmentServiceImpl(appointmentRepository, vehicleRepository, mechanicRepository,
-                new ServiceAppointmentMapper(), currentUser, policy, bookingLock, guestPolicy,
+                new ServiceAppointmentMapper(policy), currentUser, policy, bookingLock, guestPolicy,
                 new SiteProperties("AutoServis", "", "", ""), events,
-                new AppointmentMails(new SiteProperties("AutoServis", "", "", "")));
+                new AppointmentMails(new SiteProperties("AutoServis", "", "", "")),
+                new WorkshopSchedule(appointmentRepository, mechanicRepository, policy));
 
         Customer owner = Customer.builder().id(10L).firstName("Ahmet").lastName("Yilmaz").phone("5321112233").build();
         vehicle = Vehicle.builder().id(1L).plate("34 ABC 34").brand("Toyota").model("Corolla").customer(owner).build();
@@ -95,6 +97,21 @@ abstract class AppointmentServiceTestBase {
     ServiceAppointment existing(AppointmentStatus status) {
         return ServiceAppointment.builder().id(5L).status(status).vehicle(vehicle)
                 .appointmentDate(TOMORROW_10).serviceType(ServiceType.ARIZA).build();
+    }
+
+    /** Atolyedeki mevcut isler (cakisma sorgusunun dondurdugu): kapasite/arac/usta denetimi bunlarla yapilir. */
+    void existingJobs(ServiceAppointment... jobs) {
+        lenient().when(appointmentRepository.findActiveStartingBetween(any(), any())).thenReturn(List.of(jobs));
+    }
+
+    /** {@code id} numarali, verilen arac/usta ile {@code at} saatindeki 1 dilimlik is. */
+    ServiceAppointment job(long id, Vehicle v, Mechanic m, LocalDateTime at) {
+        return ServiceAppointment.builder().id(id).vehicle(v).mechanic(m).appointmentDate(at)
+                .serviceType(ServiceType.MUAYENE).status(AppointmentStatus.BEKLEMEDE).build();
+    }
+
+    Vehicle otherVehicle(long id) {
+        return Vehicle.builder().id(id).plate("06 X " + id).brand("A").model("B").customer(vehicle.getCustomer()).build();
     }
 
     Mechanic mechanic(long id, boolean available) {

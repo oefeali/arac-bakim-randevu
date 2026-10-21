@@ -213,7 +213,8 @@ class AppointmentStatusRulesTest extends AppointmentServiceTestBase {
         ServiceAppointmentResponse r = service.update(5L, request(newTime));
 
         assertThat(r.getAppointmentDate()).isEqualTo(newTime);
-        verify(appointmentRepository).existsVehicleBusy(1L, newTime, 5L); // kendi kaydi haric
+        // yeni saatin dilimleri cevresindeki isler sorgulandi (kendi kaydi haric tutulur)
+        verify(appointmentRepository).findActiveStartingBetween(any(), any());
     }
 
     @Test

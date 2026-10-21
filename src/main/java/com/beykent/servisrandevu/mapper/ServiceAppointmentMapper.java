@@ -6,6 +6,7 @@ import com.beykent.servisrandevu.entity.Customer;
 import com.beykent.servisrandevu.entity.Mechanic;
 import com.beykent.servisrandevu.entity.ServiceAppointment;
 import com.beykent.servisrandevu.entity.Vehicle;
+import com.beykent.servisrandevu.service.BookingPolicy;
 import org.springframework.stereotype.Component;
 
 /**
@@ -14,6 +15,12 @@ import org.springframework.stereotype.Component;
  */
 @Component
 public class ServiceAppointmentMapper {
+
+    private final BookingPolicy policy;
+
+    public ServiceAppointmentMapper(BookingPolicy policy) {
+        this.policy = policy;
+    }
 
     /** Request -> yeni Entity (iliskiler, ucret ve status haric; bunlari servis katmani belirler). */
     public ServiceAppointment toEntity(ServiceAppointmentRequest request) {
@@ -42,6 +49,7 @@ public class ServiceAppointmentMapper {
         return ServiceAppointmentResponse.builder()
                 .id(entity.getId())
                 .appointmentDate(entity.getAppointmentDate())
+                .endDate(entity.getAppointmentDate() == null ? null : policy.endOf(entity.getAppointmentDate(), entity.getServiceType()))
                 .serviceType(entity.getServiceType())
                 .status(entity.getStatus())
                 .description(entity.getDescription())

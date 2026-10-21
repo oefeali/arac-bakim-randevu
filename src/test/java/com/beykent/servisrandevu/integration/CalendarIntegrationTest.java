@@ -24,7 +24,7 @@ class CalendarIntegrationTest extends AbstractIntegrationTest {
     void ownerDownloadsPending() throws Exception {
         Account acc = registerCustomer();
         LocalDateTime when = slot(bookableDay(3), 10);
-        long id = book(acc.token(), createVehicle(acc.token(), null), when);
+        long id = read(bookRaw(acc.token(), createVehicle(acc.token(), null), when, "PERIYODIK_BAKIM")).get("id").asLong();
 
         MvcResult r = mvc.perform(auth(get("/api/v1/appointments/" + id + "/calendar.ics"), acc.token()))
                 .andExpect(status().isOk())

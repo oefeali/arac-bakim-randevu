@@ -53,7 +53,7 @@ class AppointmentMailIntegrationTest extends AbstractIntegrationTest {
         List<MailEvent> afterApprove = mailsTo(acc.email());
         assertThat(afterApprove).hasSize(1);
         assertThat(afterApprove.get(0).subject()).contains("onaylandı");
-        assertThat(afterApprove.get(0).body()).contains("Periyodik Bakım").contains("3.500");
+        assertThat(afterApprove.get(0).body()).contains("Muayene Hazırlığı").contains("3.500"); // bookRaw varsayilan hizmeti
 
         setStatus(admin, id, Map.of("status", "DEVAM_EDIYOR"));
         assertThat(mailsTo(acc.email())).hasSize(1);

@@ -23,6 +23,7 @@ import com.beykent.servisrandevu.security.JwtService;
 import com.beykent.servisrandevu.security.RateLimiter;
 import com.beykent.servisrandevu.service.BookingPolicy;
 import com.beykent.servisrandevu.service.GuestService;
+import com.beykent.servisrandevu.service.WorkshopSchedule;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.PageRequest;
@@ -40,6 +41,7 @@ import java.time.LocalTime;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.Collections;
+import java.util.Comparator;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
@@ -107,6 +109,7 @@ public class GuestServiceImpl implements GuestService {
     private final JwtService jwtService;
     private final RateLimiter rateLimiter;
     private final Clock clock;
+    private final WorkshopSchedule schedule;
     private final SecureRandom random = new SecureRandom();
 
     public GuestServiceImpl(DemoProperties props,
@@ -120,7 +123,9 @@ public class GuestServiceImpl implements GuestService {
                             PasswordEncoder passwordEncoder,
                             JwtService jwtService,
                             RateLimiter rateLimiter,
-                            Clock clock) {
+                            Clock clock,
+                            WorkshopSchedule schedule) {
+        this.schedule = schedule;
         this.props = props;
         this.userRepository = userRepository;
         this.customerRepository = customerRepository;
@@ -220,9 +225,13 @@ public class GuestServiceImpl implements GuestService {
             if (a == null || a.getStatus() != AppointmentStatus.BEKLEMEDE) {
                 continue;
             }
+            // isin tum dilimlerinde bos ustalar; hizmete uygun uzmanlik once (yoksa herhangi bos usta)
+            List<LocalDateTime> slots = schedule.slotsOf(a.getAppointmentDate(), a.getServiceType());
+            WorkshopSchedule.Snapshot load = schedule.around(slots, a.getId());
             Mechanic mechanic = mechanics.stream()
-                    .filter(m -> !appointmentRepository.existsMechanicBusy(m.getId(), a.getAppointmentDate(), a.getId()))
-                    .findFirst().orElse(null);
+                    .filter(m -> !load.mechanicBusy(m.getId(), slots))
+                    .min(Comparator.comparing((Mechanic m) -> !a.getServiceType().matchesSpecialization(m.getSpecialization())))
+                    .orElse(null);
             a.setMechanic(mechanic);
             a.setEstimatedCost(DEMO_COST.get(a.getServiceType()));
             a.setAdminNote(mechanic == null
@@ -293,7 +302,7 @@ public class GuestServiceImpl implements GuestService {
      */
     private void seedUpcoming(Vehicle vehicle, LocalDate today) {
         bookingLock.lockSingleton(); // kapasite sayimi ve ekleme normal randevu akisiyla ayni kilit altinda
-        long capacity = Math.max(1, mechanicRepository.countByAvailableTrue());
+        long capacity = schedule.capacity();
         List<LocalTime> slots = bookingPolicy.slotTimes();
         if (slots.isEmpty()) {
             return;
@@ -304,7 +313,8 @@ public class GuestServiceImpl implements GuestService {
                 continue;
             }
             LocalDateTime when = day.atTime(slots.get(random.nextInt(slots.size())));
-            if (appointmentRepository.countTakenAt(when, NO_EXCLUDE) >= capacity - 1) {
+            List<LocalDateTime> occupied = schedule.slotsOf(when, ServiceType.MUAYENE);
+            if (schedule.around(occupied, NO_EXCLUDE).maxUsed(occupied) >= capacity - 1) {
                 continue;
             }
             appointmentRepository.save(ServiceAppointment.builder()

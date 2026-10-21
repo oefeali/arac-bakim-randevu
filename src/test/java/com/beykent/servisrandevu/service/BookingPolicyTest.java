@@ -1,6 +1,7 @@
 package com.beykent.servisrandevu.service;
 
 import com.beykent.servisrandevu.config.BookingProperties;
+import com.beykent.servisrandevu.enums.ServiceType;
 import com.beykent.servisrandevu.exception.BusinessRuleException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -11,6 +12,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
+import java.util.List;
 import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -81,5 +83,60 @@ class BookingPolicyTest {
                 .isInstanceOf(IllegalStateException.class);
         assertThatThrownBy(() -> new BookingProperties(9, 18, 60, 12, 13, Set.of(), 60, 73))
                 .isInstanceOf(IllegalStateException.class);
+    }
+
+    // ---------------- is suresi: kaplanan dilimler ----------------
+
+    private static LocalDateTime at(int day, int hour) {
+        return LocalDateTime.of(2026, 10, day, hour, 0); // 2026-10-05 Pazartesi, 11 Pazar
+    }
+
+    @Test
+    @DisplayName("1 saatlik is yalnizca kendi dilimini kaplar")
+    void oneSlotJob() {
+        assertThat(defaults().occupiedSlots(at(6, 10), ServiceType.MUAYENE)).containsExactly(at(6, 10));
+        assertThat(defaults().endOf(at(6, 10), ServiceType.MUAYENE)).isEqualTo(at(6, 11));
+    }
+
+    @Test
+    @DisplayName("2 saatlik bakim 11:00'de baslarsa ogle arasini atlar: 11:00 + 13:00, bitis 14:00")
+    void skipsLunchBreak() {
+        assertThat(defaults().occupiedSlots(at(6, 11), ServiceType.PERIYODIK_BAKIM)).containsExactly(at(6, 11), at(6, 13));
+        assertThat(defaults().endOf(at(6, 11), ServiceType.PERIYODIK_BAKIM)).isEqualTo(at(6, 14));
+    }
+
+    @Test
+    @DisplayName("gunun son diliminde baslayan 2 saatlik is ertesi is gunu acilisinda devam eder")
+    void spillsToNextDay() {
+        assertThat(defaults().occupiedSlots(at(6, 17), ServiceType.PERIYODIK_BAKIM)).containsExactly(at(6, 17), at(7, 9));
+    }
+
+    @Test
+    @DisplayName("cumartesi 17:00 bakim pazari (kapali) atlar, pazartesi 09:00'da biter")
+    void skipsClosedDay() {
+        assertThat(defaults().occupiedSlots(at(10, 17), ServiceType.PERIYODIK_BAKIM)).containsExactly(at(10, 17), at(12, 9));
+        assertThat(defaults().endOf(at(10, 17), ServiceType.PERIYODIK_BAKIM)).isEqualTo(at(12, 10));
+    }
+
+    @Test
+    @DisplayName("kaporta 2 tam is gunu: 16 dilim, sabah 09:00 baslarsa ertesi gun 18:00 biter")
+    void bodyworkTwoDays() {
+        List<LocalDateTime> slots = defaults().occupiedSlots(at(6, 9), ServiceType.KAPORTA);
+        assertThat(slots).hasSize(16).startsWith(at(6, 9)).endsWith(at(7, 17)).doesNotContain(at(6, 12), at(7, 12));
+        assertThat(defaults().endOf(at(6, 9), ServiceType.KAPORTA)).isEqualTo(at(7, 18));
+    }
+
+    @Test
+    @DisplayName("geriye bakis en uzun isin takvim suresini kapsar")
+    void lookbackCoversLongestJob() {
+        BookingPolicy p = defaults();
+        assertThat(p.lookbackDays()).isGreaterThanOrEqualTo(3);
+        // en kotu durum: tek acik gunlu hafta
+        BookingPolicy sparse = policy(new BookingProperties(9, 18, 60, 12, 13,
+                Set.of(DayOfWeek.TUESDAY, DayOfWeek.WEDNESDAY, DayOfWeek.THURSDAY, DayOfWeek.FRIDAY, DayOfWeek.SATURDAY, DayOfWeek.SUNDAY),
+                60, 2));
+        LocalDateTime start = at(5, 9);
+        LocalDateTime last = sparse.occupiedSlots(start, ServiceType.KAPORTA).get(15);
+        assertThat(start.plusDays(sparse.lookbackDays())).isAfter(last);
     }
 }

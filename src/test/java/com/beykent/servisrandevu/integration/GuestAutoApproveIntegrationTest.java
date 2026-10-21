@@ -51,4 +51,25 @@ class GuestAutoApproveIntegrationTest extends AbstractIntegrationTest {
         assertThat(r.get("status").asText()).isEqualTo("BEKLEMEDE");
         assertThat(r.path("adminNote").asText("")).isEmpty();
     }
+
+    @Test
+    @DisplayName("demo onayi hizmete uygun uzmanligi olan bos ustayi tercih eder (lastik isi -> lastik ustasi)")
+    void prefersMatchingSpecialist() throws Exception {
+        String admin = adminToken();
+        createMechanic(admin, true); // Motor
+        createMechanic(admin, true); // Motor
+        long tyre = read(mvc.perform(auth(post("/api/v1/mechanics"), admin)
+                        .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                        .content(body(java.util.Map.of("firstName", "Lastik", "lastName", "Usta", "specialization", "Lastik", "available", true))))
+                .andExpect(status().isCreated()).andReturn()).get("id").asLong();
+
+        String guest = read(mvc.perform(post("/api/v1/auth/guest")).andExpect(status().isCreated()).andReturn())
+                .get("token").asText();
+        long guestVehicle = read(getAs(guest, "/api/v1/vehicles")).get("content").get(0).get("id").asLong();
+        long appt = read(bookRaw(guest, guestVehicle, slot(bookableDay(5), 14), "LASTIK")).get("id").asLong();
+
+        guestService.autoApprovePending();
+
+        assertThat(read(getAs(guest, "/api/v1/appointments/" + appt)).get("mechanicId").asLong()).isEqualTo(tyre);
+    }
 }

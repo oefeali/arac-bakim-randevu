@@ -125,4 +125,36 @@ class BookingConcurrencyIntegrationTest {
 
         assertThat(codes.stream().filter(c -> c == 201).count()).as("basarili: %s", codes).isEqualTo(1);
     }
+
+    @Test
+    @DisplayName("cok dilimli isler: ayni anda gelen kaporta (2 gun) ve bakim (ikinci gune binen) istekleri kapasiteyi ASMAZ")
+    void multiSlotJobsDoNotExceedCapacityUnderConcurrency() throws Exception {
+        String admin = login("admin@test.com", "Admin123!");
+        // usta EKLENMEZ: diger testlerin kapasite varsayimini (siniftaki calisma sirasi) bozmasin; kapasite olculur
+        var res = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/api/v1/mechanics?size=100")
+                .header("Authorization", "Bearer " + admin)).andReturn().getResponse();
+        int capacity = 0;
+        for (JsonNode m : json.readTree(res.getContentAsString()).get("content")) {
+            if (m.get("available").asBoolean()) capacity++;
+        }
+        capacity = Math.max(1, capacity); // usta yoksa sunucu kapasiteyi 1 sayar
+        LocalDate d = LocalDate.now().plusDays(20);
+        while (d.getDayOfWeek().getValue() > DayOfWeek.THURSDAY.getValue()) d = d.plusDays(1);
+        String bodywork = d.atTime(9, 0).toString();           // d 09:00 -> d+1 18:00
+        String service = d.plusDays(1).atTime(10, 0).toString(); // d+1 10:00-12:00, kaportanin icinde
+
+        List<java.util.concurrent.Callable<Integer>> jobs = new ArrayList<>();
+        for (int i = 0; i < capacity + 3; i++) {
+            String[] p = customerWithVehicle();
+            boolean kaporta = i % 2 == 0;
+            jobs.add(() -> call("/api/v1/appointments", p[0], Map.of("vehicleId", Long.parseLong(p[1]),
+                    "appointmentDate", kaporta ? bodywork : service, "serviceType", kaporta ? "KAPORTA" : "PERIYODIK_BAKIM"))
+                    .get("_status").asInt());
+        }
+        List<Integer> codes = fireAtOnce(jobs);
+
+        // her istek d+1 10:00 dilimini kaplar: en fazla kapasite kadari kabul edilir
+        assertThat(codes.stream().filter(c -> c == 201).count()).as("basarili: %s (kapasite %d)", codes, capacity).isEqualTo(capacity);
+        assertThat(codes.stream().filter(c -> c == 409).count()).isEqualTo(3);
+    }
 }

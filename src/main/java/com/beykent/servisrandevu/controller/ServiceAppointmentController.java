@@ -7,6 +7,7 @@ import com.beykent.servisrandevu.dto.response.PageResponse;
 import com.beykent.servisrandevu.dto.response.ServiceAppointmentResponse;
 import com.beykent.servisrandevu.dto.response.SlotsResponse;
 import com.beykent.servisrandevu.enums.AppointmentStatus;
+import com.beykent.servisrandevu.enums.ServiceType;
 import com.beykent.servisrandevu.service.ServiceAppointmentService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -78,8 +79,12 @@ public class ServiceAppointmentController {
     public ResponseEntity<SlotsResponse> slots(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate date,
             @Parameter(description = "Verilirse bu aracin cakisan saatleri de isaretlenir")
-            @RequestParam(required = false) Long vehicleId) {
-        return ResponseEntity.ok(appointmentService.getSlots(date, vehicleId));
+            @RequestParam(required = false) Long vehicleId,
+            @Parameter(description = "Hizmet turu: her saat bu isin kaplayacagi tum dilimlere gore isaretlenir (bos = 1 dilim)")
+            @RequestParam(required = false) ServiceType serviceType,
+            @Parameter(description = "Duzenlenen randevu: kendi yeri dolu sayilmaz")
+            @RequestParam(required = false) Long appointmentId) {
+        return ResponseEntity.ok(appointmentService.getSlots(date, vehicleId, serviceType, appointmentId));
     }
 
     @GetMapping("/{id}")

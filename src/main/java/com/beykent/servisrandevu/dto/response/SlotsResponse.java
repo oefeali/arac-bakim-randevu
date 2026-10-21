@@ -7,6 +7,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 
 /**
@@ -40,7 +41,9 @@ public class SlotsResponse {
         private boolean available;
         /** Kalan kontenjan. */
         private int remaining;
-        /** Musait degilse neden: GECMIS, DOLU, ARAC_MESGUL. Musaitse null. */
+        /** Musait degilse neden: GECMIS, UZAK, DOLU, ARAC_MESGUL. Musaitse null. */
         private String reason;
+        /** Bu saatte baslayan isin tahmini bitisi (hizmet suresine gore; ogle arasi/kapali gun atlanir). */
+        private LocalDateTime endsAt;
     }
 }
