@@ -41,10 +41,7 @@ export async function startGuest() {
 /* ===========================================================
    GİRİŞ / KAYIT EKRANI
    =========================================================== */
-export function renderAuthScreen(container, { mode = "login", notice = "", onDone }) {
-  const isLogin = mode === "login";
-  container.innerHTML = `
-    <section class="auth">
+const authArt = () => `
       <div class="auth-art" style="background-image:linear-gradient(180deg,rgba(10,10,10,.25),rgba(10,10,10,.78)),url('/img/hero.svg')">
         <div class="auth-art-inner">
           <h2>Aracınız için kusursuz servis deneyimi.</h2>
@@ -54,7 +51,19 @@ export function renderAuthScreen(container, { mode = "login", notice = "", onDon
             <li>${icon("shield", 18)} Servis geçmişiniz güvende</li>
           </ul>
         </div>
-      </div>
+      </div>`;
+
+/** Giriş ekranı düzeninde tek kartlık sayfa (parola sıfırlama, zorunlu parola değiştirme). */
+function authSingle(container, title, inner) {
+  container.innerHTML = `<section class="auth">${authArt()}<div class="auth-panel"><div class="auth-card">
+    <h1 class="auth-title">${esc(title)}</h1>${inner}</div></div></section>`;
+}
+
+export function renderAuthScreen(container, { mode = "login", notice = "", onDone }) {
+  const isLogin = mode === "login";
+  container.innerHTML = `
+    <section class="auth">
+      ${authArt()}
       <div class="auth-panel">
         <div class="auth-card">
           <div class="auth-tabs" role="tablist">
@@ -80,6 +89,8 @@ export function renderAuthScreen(container, { mode = "login", notice = "", onDon
   const err = $("#authErr");
   const showErr = (m) => { err.textContent = m; err.hidden = false; };
   const first = form.querySelector("input"); if (first) first.focus();
+  const fb = document.getElementById("forgotBtn");
+  if (fb) fb.onclick = () => forgotDialog(val("aEmail"));
 
   // Herkese açık demo: parolasız "Misafir olarak dene" (yalnızca sunucuda açıksa görünür)
   loadSiteInfo().then((info) => {
@@ -123,7 +134,73 @@ export function renderAuthScreen(container, { mode = "login", notice = "", onDon
 
 const loginFields = () => `
   ${field("aEmail", "E-posta", '<input class="input" id="aEmail" name="email" type="email" autocomplete="username" required>', { name: "email" })}
-  ${field("aPass", "Parola", '<input class="input" id="aPass" name="password" type="password" autocomplete="current-password" required>', { name: "password" })}`;
+  ${field("aPass", "Parola", '<input class="input" id="aPass" name="password" type="password" autocomplete="current-password" required>', { name: "password" })}
+  <p class="forgot-row"><button type="button" class="linklike" id="forgotBtn">Parolamı unuttum</button></p>`;
+
+/** "Parolamı unuttum": yanıt hesap olsun olmasın aynıdır (sunucu kimin kayıtlı olduğunu söylemez). */
+function forgotDialog(email) {
+  openModal({
+    title: "Parolamı unuttum", icon: "lock", size: "sm", okText: "Bağlantı gönder",
+    bodyHtml: `<div id="fgBody"><p style="margin-top:0">Hesabınızın e-posta adresini girin; parolanızı yenilemeniz için bir bağlantı gönderelim (30 dakika geçerli).</p>
+      ${field("fgEmail", "E-posta", `<input class="input" id="fgEmail" type="email" autocomplete="email" value="${esc(email)}">`, { req: true, name: "email" })}
+      <p class="form-hint">E-posta gelmezse servisi arayın: yönetici size geçici bir parola verebilir.</p></div>`,
+    onOk: async () => {
+      clearInvalid();
+      try {
+        const res = await api("POST", "/auth/password/forgot", { email: val("fgEmail") }, { auth: false });
+        $("#fgBody").innerHTML = `<div class="notice" role="status">${icon("mail", 16)} <span>${esc(res.message)}</span></div>`;
+        const ok = $("#mOk"); if (ok) ok.remove();
+        const c = $("#mCancel"); if (c) { c.textContent = "Kapat"; c.focus(); }
+      } catch (e) { if (!showFieldErrors(e)) toast(e.message, "error"); }
+    },
+  });
+}
+
+const newPasswordField = (id) => field(id, "Yeni parola", `<input class="input" id="${id}" type="password" autocomplete="new-password" placeholder="En az 8 karakter, harf ve rakam">`, { req: true, name: "newPassword" });
+
+/** E-postadaki bağlantı (#parola-sifirla/<jeton>): yeni parola belirleme. */
+export function renderResetScreen(container, { token, onDone }) {
+  authSingle(container, "Yeni parola belirleyin", `
+    <div class="notice error" id="rsErr" role="alert" hidden></div>
+    <form id="rsForm" novalidate>${newPasswordField("rsPass")}
+      <button class="btn btn-primary btn-block" type="submit" id="rsBtn">Parolayı kaydet</button></form>
+    <p class="auth-legal"><a class="linklike" href="#giris">Girişe dön</a></p>`);
+  $("#rsPass").focus();
+  $("#rsForm").addEventListener("submit", async (e) => {
+    e.preventDefault(); clearInvalid();
+    const btn = $("#rsBtn"), err = $("#rsErr"); btn.disabled = true; err.hidden = true;
+    try {
+      await api("POST", "/auth/password/reset", { token, newPassword: $("#rsPass").value }, { auth: false });
+      onDone();
+    } catch (ex) {
+      if (!showFieldErrors(ex)) { err.textContent = ex.message; err.hidden = false; }
+      btn.disabled = false;
+    }
+  });
+}
+
+/** Yöneticinin verdiği geçici parolayla girildi: yeni parola belirlenmeden uygulama açılmaz (sunucu da diğer istekleri reddeder). */
+export function renderForcedPasswordChange(container, { onDone, onLogout }) {
+  authSingle(container, "Parolanızı değiştirin", `
+    <p class="form-hint" style="margin:0 0 18px">Hesabınıza servisin verdiği geçici parolayla giriş yaptınız. Devam etmek için kendinize yeni bir parola belirleyin.</p>
+    <form id="fcForm" novalidate>
+      ${field("fcOld", "Geçici parola", '<input class="input" id="fcOld" type="password" autocomplete="current-password">', { req: true, name: "currentPassword" })}
+      ${newPasswordField("fcNew")}
+      <button class="btn btn-primary btn-block" type="submit" id="fcBtn">Parolayı kaydet</button></form>
+    <p class="auth-legal"><button class="linklike" type="button" id="fcOut">Çıkış yap</button></p>`);
+  $("#fcOld").focus();
+  $("#fcOut").onclick = onLogout;
+  $("#fcForm").addEventListener("submit", async (e) => {
+    e.preventDefault(); clearInvalid();
+    const btn = $("#fcBtn"); btn.disabled = true;
+    try {
+      await api("POST", "/auth/password", { currentPassword: $("#fcOld").value, newPassword: $("#fcNew").value });
+      session.user = await api("GET", "/auth/me");
+      toast("Parolanız güncellendi");
+      onDone();
+    } catch (ex) { if (!showFieldErrors(ex)) toast(ex.message, "error"); btn.disabled = false; }
+  });
+}
 
 const registerFields = () => `
   <div class="grid-2">

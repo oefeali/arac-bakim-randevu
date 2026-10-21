@@ -4,7 +4,7 @@
    NOT: Menü gizlemek güvenlik DEĞİL, kullanım kolaylığıdır; asıl yetkilendirme sunucudadır (403/404).
    =========================================================== */
 import { $, api, esc, go, icon, initials, qs, setUnauthorizedHandler, skeleton } from "./core.js";
-import { fullName, isAdmin, isGuest, loadProfile, logout, renderAuthScreen, restoreSession, session, startGuest } from "./auth.js";
+import { fullName, isAdmin, isGuest, loadProfile, logout, renderAuthScreen, renderForcedPasswordChange, renderResetScreen, restoreSession, session, startGuest } from "./auth.js";
 import { renderLanding } from "./landing.js";
 import { renderPrivacy } from "./privacy.js";
 import { loadBooking } from "./booking.js";
@@ -53,6 +53,7 @@ function signupFromGuest() { logout(); history.replaceState(null, "", "#"); show
 function renderNav() {
   const nav = $("#nav");
   renderDemoBanner();
+  if (session.user && session.user.mustChangePassword) { nav.innerHTML = ""; $("#navUser").innerHTML = ""; return; } // önce yeni parola
   if (!session.user) {
     nav.innerHTML = document.body.classList.contains("is-landing")
       ? `<button class="nav-item" data-auth="login">Giriş Yap</button><button class="nav-item cta" data-auth="register">Kayıt Ol</button>` : "";
@@ -154,7 +155,26 @@ function showAuth(mode = "login", notice = "") {
   });
 }
 
+/** E-postadaki sıfırlama bağlantısı. Jeton adres çubuğundan/geçmişten hemen silinir, yalnızca bellekte tutulur. */
+const RESET_PREFIX = "parola-sifirla/";
+function showReset(token) {
+  document.body.classList.remove("is-landing");
+  document.body.classList.add("is-auth");
+  history.replaceState(null, "", "#parola-sifirla");
+  document.title = "Parola sıfırlama — AutoServis";
+  renderNav();
+  renderResetScreen($("#content"), { token, onDone: () => showAuth("login", "Parolanız güncellendi. Yeni parolanızla giriş yapın.") });
+}
+
 async function start() {
+  if (session.user.mustChangePassword) {
+    document.body.classList.remove("is-landing");
+    document.body.classList.add("is-auth");
+    document.title = "Parolanızı değiştirin — AutoServis";
+    renderNav();
+    renderForcedPasswordChange($("#content"), { onDone: () => start(), onLogout: () => { logout(); showAuth("login", "Çıkış yaptınız."); } });
+    return;
+  }
   document.body.classList.remove("is-auth", "is-landing");
   await refreshPending();
   const wanted = location.hash.replace("#", "");
@@ -173,6 +193,9 @@ document.getElementById("brand").addEventListener("click", goHome);
 document.getElementById("brand").addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); goHome(); } });
 window.addEventListener("hashchange", () => {
   const h = location.hash.replace("#", "");
+  if (h.startsWith(RESET_PREFIX)) { logout(); showReset(h.slice(RESET_PREFIX.length)); return; }
+  if (h === "parola-sifirla") return;
+  if (session.user && session.user.mustChangePassword) { start(); return; }
   if (session.user) show(h || "dashboard");
   else if (h === "gizlilik") showPublicPrivacy();
   else if (h === "giris" || h === "kayit") { if (!document.body.classList.contains("is-auth")) showAuth(h === "kayit" ? "register" : "login"); }
@@ -191,8 +214,9 @@ document.addEventListener("data-changed", () => {
 setUnauthorizedHandler(() => { if (session.user) { logout(); showAuth("login", "Oturumunuz sona erdi. Lütfen tekrar giriş yapın."); } });
 
 (async function boot() {
-  if (await restoreSession()) { start(); return; }
   const h = location.hash.replace("#", "");
+  if (h.startsWith(RESET_PREFIX)) { logout(); showReset(h.slice(RESET_PREFIX.length)); return; } // bağlantı açık oturumu kapatır
+  if (await restoreSession()) { start(); return; }
   if (h === "gizlilik") showPublicPrivacy();
   else if (h === "giris" || h === "kayit") showAuth(h === "kayit" ? "register" : "login");
   else showLanding();

@@ -5,7 +5,7 @@
 import {
   $, $$, api, addBtn, confirmDialog, closeModal, dateParts, emptyState, esc, field, go, icon, money, openModal,
   pager, PAGE_SIZE, qs, SERVICE_LABEL, showFieldErrors, statusBadge, STATUS_LABEL, STATUS_ORDER, toast, todayIso, val, viewHead,
-  clearInvalid, countUp,
+  clearInvalid, countUp, downloadFile, reminderBadge, vehicleReminders,
 } from "./core.js";
 import { session, fullName, loadSiteInfo } from "./auth.js";
 import { bookingPreset } from "./booking.js";
@@ -53,6 +53,7 @@ function apptCard(a, i = 0) {
     <div class="acard-foot">
       <span><span class="muted" style="font-size:12px;display:block">Tahmini ücret</span><span class="price">${money(a.estimatedCost)}</span></span>
       <span class="row-actions">
+        ${a.status === "BEKLEMEDE" || a.status === "ONAYLANDI" ? `<button class="btn btn-light btn-sm" data-act="ics" data-id="${a.id}" title="Telefonunuzun veya bilgisayarınızın takvimine ekleyin">${icon("calendar", 14)} Takvime ekle</button>` : ""}
         <button class="btn btn-light btn-sm" data-act="edit" data-id="${a.id}" ${canEdit ? "" : "disabled"} title="${canEdit ? "Tarih/saati değiştir" : "Yalnızca beklemedeki randevu düzenlenebilir"}">${icon("edit", 14)} Düzenle</button>
         <button class="btn btn-light btn-sm danger-text" data-act="cancel" data-id="${a.id}" ${canCancel ? "" : "disabled"} title="${esc(cancelTitle)}">${icon("x", 14)} İptal Et</button>
       </span>
@@ -68,9 +69,10 @@ export async function loadCustomerHome() {
     const [upcoming, recent, veh] = await Promise.all([
       api("GET", `/appointments${qs({ from: todayIso(), size: 50, sort: "appointmentDate,asc" })}`),
       api("GET", `/appointments${qs({ size: 4, sort: "appointmentDate,desc" })}`),
-      api("GET", "/vehicles?size=1"),
+      api("GET", "/vehicles?size=100&sort=id"),
       loadCutoff(),
     ]);
+    const reminders = veh.content.flatMap((v) => vehicleReminders(v).map((r) => ({ v, r }))).sort((x, y) => x.r.days - y.r.days);
     const active = upcoming.content.filter((a) => a.status === "BEKLEMEDE" || a.status === "ONAYLANDI" || a.status === "DEVAM_EDIYOR");
     const next = active[0];
     c.innerHTML = `
@@ -87,6 +89,10 @@ export async function loadCustomerHome() {
         <div class="stat"><div class="stat-ico">${icon("calendar", 22)}</div><div class="stat-val" data-count="${active.length}">0</div><div class="stat-lbl">Aktif randevum</div></div>
         <div class="stat"><div class="stat-ico">${icon("checkcircle", 22)}</div><div class="stat-val" data-count="${recent.totalElements}">0</div><div class="stat-lbl">Toplam servis kaydı</div></div>
       </div>
+      ${reminders.length ? `<div class="card reminders"><div class="card-head"><h3>${icon("alert", 18)} Yaklaşan bakım ve muayene</h3></div>
+        <div class="card-body">${reminders.map(({ v, r }) => `<div class="recent-row"><span><span class="plate-inline">${esc(v.plate)}</span>
+          <span class="rem-car">${esc(v.brand)} ${esc(v.model)}</span></span><span class="row-actions">${reminderBadge(r)}
+          <button class="btn btn-light btn-sm" data-remind="${v.id}" data-svc="${r.text.startsWith("Muayene") ? "MUAYENE" : "PERIYODIK_BAKIM"}">Randevu al</button></span></div>`).join("")}</div></div>` : ""}
       <div class="panel-grid">
         <div class="card"><div class="card-head"><h3>${icon("clock", 18)} Sıradaki Randevum</h3></div>
           <div class="card-body">${next ? apptCard(next) : emptyState(veh.totalElements ? "Yaklaşan randevunuz yok." : "Önce bir araç ekleyin, ardından randevu alın.", veh.totalElements ? addBtn("hBook2", "Randevu Al") : addBtn("hAddVeh", "Araç Ekle"))}</div></div>
@@ -99,6 +105,7 @@ export async function loadCustomerHome() {
     $("#hAll").onclick = () => go("appointments");
     const b2 = $("#hBook2"); if (b2) b2.onclick = () => go("booking");
     const av = $("#hAddVeh"); if (av) av.onclick = () => vehicleForm(null, { onSaved: () => go("vehicles") });
+    $$("[data-remind]", c).forEach((b) => (b.onclick = () => { bookingPreset.vehicleId = +b.dataset.remind; bookingPreset.serviceType = b.dataset.svc; go("booking"); }));
     bindApptActions(c, () => loadCustomerHome());
   } catch (e) { c.innerHTML = emptyState("Veriler yüklenemedi: " + e.message); }
 }
@@ -141,6 +148,7 @@ function bindApptActions(scope, reload) {
     const id = b.dataset.id;
     if (b.dataset.act === "edit") b.onclick = () => editAppointment(id, reload);
     if (b.dataset.act === "cancel") b.onclick = () => cancelAppointment(id, reload);
+    if (b.dataset.act === "ics") b.onclick = () => downloadFile(`/appointments/${id}/calendar.ics`, `randevu-${id}.ics`).catch((e) => toast(e.message, "error"));
   });
 }
 

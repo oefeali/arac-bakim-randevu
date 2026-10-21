@@ -193,10 +193,10 @@ export async function loadUsers() {
           return `<tr>
             <td data-label="E-posta"><div class="cell-main">${esc(u.email)}</div></td>
             <td data-label="Müşteri">${u.customerName ? esc(u.customerName) : '<span class="muted">—</span>'}</td>
-            <td data-label="Rol"><span class="chip ${u.role === "ADMIN" ? "chip-dark" : ""}">${u.role === "ADMIN" ? "Yönetici" : "Müşteri"}</span></td>
+            <td data-label="Rol"><span class="chip ${u.role === "ADMIN" ? "chip-dark" : ""}">${u.role === "ADMIN" ? "Yönetici" : u.guest ? "Misafir" : "Müşteri"}</span></td>
             <td data-label="Kayıt" class="muted">${u.createdAt ? esc(new Date(u.createdAt).toLocaleDateString("tr-TR")) : "—"}</td>
             <td data-label="Durum"><span class="avail ${u.enabled ? "on" : "off"}">${u.enabled ? "Aktif" : "Devre dışı"}</span></td>
-            <td class="actions-col"><button class="btn btn-light btn-sm ${u.enabled ? "danger-text" : ""}" data-act="toggle" data-id="${u.id}" data-en="${u.enabled}" ${self ? 'disabled title="Kendi hesabınızı devre dışı bırakamazsınız"' : ""}>${u.enabled ? "Devre dışı bırak" : "Etkinleştir"}</button></td></tr>`;
+            <td class="actions-col"><span class="row-actions">${self || u.guest ? "" : `<button class="btn btn-light btn-sm" data-act="temp" data-id="${u.id}" data-email="${esc(u.email)}" title="Parolasını unutan kullanıcıya tek seferlik parola verin">${icon("lock", 14)} Geçici parola</button>`}<button class="btn btn-light btn-sm ${u.enabled ? "danger-text" : ""}" data-act="toggle" data-id="${u.id}" data-en="${u.enabled}" ${self ? 'disabled title="Kendi hesabınızı devre dışı bırakamazsınız"' : ""}>${u.enabled ? "Devre dışı bırak" : "Etkinleştir"}</button></span></td></tr>`;
         }).join("")}</tbody></table></div>` : emptyState("Kullanıcı bulunamadı.")}
       <div id="userPager"></div>`;
     wireSearch("uQ", (q) => { userState.q = q; userState.page = 0; loadUsers().then(refocus("uQ")); });
@@ -209,7 +209,30 @@ export async function loadUsers() {
       try { await api("PATCH", `/admin/users/${b.dataset.id}/enabled`, { enabled: enable }); toast(enable ? "Hesap etkinleştirildi" : "Hesap devre dışı bırakıldı"); loadUsers(); }
       catch (e) { toast(e.message, "error"); }
     }));
+    $$("[data-act=temp]", c).forEach((b) => (b.onclick = () => issueTemporaryPassword(b.dataset.id, b.dataset.email)));
     const pg = pager(data.pageNumber, data.totalPages, data.totalElements, (p) => { userState.page = p; loadUsers(); });
     if (pg) $("#userPager").appendChild(pg);
   } catch (e) { c.innerHTML = emptyState("Yüklenemedi: " + e.message); }
+}
+
+/** Parolasını unutan kullanıcı için tek seferlik parola: yalnızca bu pencerede bir kez görünür (sunucuda özeti saklanır). */
+async function issueTemporaryPassword(id, email) {
+  const ok = await confirmDialog({
+    title: "Geçici parola ver", icon: "lock", okText: "Parola üret",
+    message: `<strong>${esc(email)}</strong> hesabının mevcut parolası hemen geçersiz olur. Kullanıcı geçici parolayla giriş yapınca yeni parolasını belirlemek zorundadır. Kimliğini doğruladığınız kişiye verin.`,
+  });
+  if (!ok) return;
+  let res;
+  try { res = await api("POST", `/admin/users/${id}/temporary-password`); } catch (e) { toast(e.message, "error"); return; }
+  openModal({
+    title: "Geçici parola", icon: "lock", size: "sm", okText: "Kopyala",
+    bodyHtml: `<p style="margin-top:0">${esc(email)}</p>
+      <output class="secret-box" id="tmpPw" aria-label="Geçici parola">${esc(res.temporaryPassword)}</output>
+      <p class="form-hint">Bu parola bir daha gösterilmez. Kullanıcıya güvenli bir yoldan iletin (ör. telefonda okuyun).</p>`,
+    onOk: async () => {
+      try { await navigator.clipboard.writeText(res.temporaryPassword); toast("Parola panoya kopyalandı"); }
+      catch (_) { toast("Kopyalanamadı; parolayı elle seçip kopyalayın.", "error"); }
+    },
+  });
+  const cancel = $("#mCancel"); if (cancel) cancel.textContent = "Kapat";
 }

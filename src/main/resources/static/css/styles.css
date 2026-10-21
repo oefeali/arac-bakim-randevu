@@ -643,3 +643,27 @@ body.is-auth .page { min-height: 100vh; }
   .demo-banner-in { padding: 8px 16px; }
   .demo-banner-in > svg { display: none; }
 }
+
+/* ---------- v1.4: hatırlatmalar, takvim, parola kurtarma ---------- */
+.rem-list { display: flex; flex-wrap: wrap; gap: 6px; margin: -4px 0 14px; }
+.rem-car { color: var(--text); font-size: 13px; margin-left: 6px; }
+.rem-count { color: var(--text); font-size: 13px; }
+.form-hint { font-size: 13px; line-height: 1.5; color: var(--text); margin: 4px 0 0; }
+.fieldset { border: 0; padding: 0; margin: 6px 0 0; min-width: 0; }
+.fieldset legend { padding: 0; margin-bottom: 12px; font-size: 14px; font-weight: 500; color: var(--ink); }
+.fieldset legend .muted { color: var(--text); font-weight: 400; }
+.forgot-row { margin: -6px 0 18px; text-align: right; font-size: 14px; }
+.auth-title { font-size: 26px; font-weight: 300; margin: 0 0 22px; color: var(--ink); text-wrap: balance; }
+.secret-box { display: block; padding: 14px 16px; border: 1px solid var(--line-2); border-radius: var(--r); background: var(--soft-2);
+  font: 500 22px/1.2 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: .08em; color: var(--ink);
+  text-align: center; user-select: all; overflow-wrap: anywhere; }
+.reminders .recent-row:last-child { margin-bottom: 0; }
+.reminders .row-actions { flex-wrap: wrap; justify-content: flex-end; align-items: center; }
+@media (pointer: coarse), (max-width: 720px) {
+  .forgot-row .linklike, .auth-legal .linklike { display: inline-block; padding: 12px 0; }
+  .reminders .recent-row { flex-wrap: wrap; row-gap: 8px; margin-bottom: 20px; }
+}
+/* "Takvime ekle" ile üç düğme dar kartta taşmasın: alt satıra geçsin */
+.acard-foot { flex-wrap: wrap; gap: 12px; }
+.acard-foot .row-actions { flex-wrap: wrap; justify-content: flex-end; margin-left: auto; }
+.fieldset .form-hint { margin-bottom: 18px; }

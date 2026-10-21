@@ -5,8 +5,8 @@
 import { $, $$, api, addBtn, emptyState, esc, go, icon, isoDate, SERVICE_LABEL, SERVICES, toast, val } from "./core.js";
 import { vehicleForm } from "./vehicle-ui.js";
 
-/** Başka sayfalardan ("Araçlarım → Randevu Al") araç ön seçimi için. */
-export const bookingPreset = { vehicleId: null };
+/** Başka sayfalardan ("Araçlarım → Randevu Al", hatırlatma kartı) araç ve hizmet ön seçimi için. */
+export const bookingPreset = { vehicleId: null, serviceType: null };
 
 const REASON_TEXT = { GECMIS: "Geçmiş saat", DOLU: "Bu saat dolu", ARAC_MESGUL: "Aracınızın bu saatte randevusu var", UZAK: "Çok ileri tarih" };
 const BOOK_STEPS = ["Araç", "Servis", "Tarih & Saat", "Onay"];
@@ -25,6 +25,8 @@ export async function loadBooking() {
     return;
   }
   const preset = bookingPreset.vehicleId; bookingPreset.vehicleId = null;
+  if (SERVICE_LABEL[bookingPreset.serviceType]) st.serviceType = bookingPreset.serviceType;
+  bookingPreset.serviceType = null;
   st.vehicleId = st.vehicles.find((v) => v.id === +preset) ? +preset : (st.vehicles.length === 1 ? st.vehicles[0].id : null);
   if (st.vehicleId && preset) st.step = 1; // araç zaten seçildiyse ilk adımı atla
   render();

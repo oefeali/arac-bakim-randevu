@@ -21,6 +21,29 @@ export const STATUS_ORDER = ["BEKLEMEDE", "ONAYLANDI", "DEVAM_EDIYOR", "TAMAMLAN
 export const STATUS_FLOW = { BEKLEMEDE: ["ONAYLANDI", "IPTAL"], ONAYLANDI: ["DEVAM_EDIYOR", "GELMEDI", "IPTAL"], DEVAM_EDIYOR: ["TAMAMLANDI", "IPTAL"], TAMAMLANDI: [], IPTAL: [], GELMEDI: [] };
 /** Randevu saati geldi/geçti mi? (tarayıcı saatiyle; asıl kural sunucuda) */
 export const isPast = (iso) => new Date(iso).getTime() <= Date.now();
+/** "Yaklaşıyor" eşiği: sunucudaki AdminServiceImpl.REMINDER_DAYS ile aynı. */
+export const REMINDER_DAYS = 30;
+export const REMINDER_KM = 1000;
+const dayDiff = (iso) => { const [y, m, d] = iso.split("-").map(Number); const t = new Date(); return Math.round((new Date(y, m - 1, d) - new Date(t.getFullYear(), t.getMonth(), t.getDate())) / 864e5); };
+/** Aracın yaklaşan/geciken muayene ve bakım uyarıları: [{ text, overdue, days }], en acil önce. */
+export function vehicleReminders(v) {
+  const out = [];
+  const byDate = (iso, what) => {
+    if (!iso) return;
+    const n = dayDiff(iso);
+    if (n < 0) out.push({ text: `${what} ${-n} gün gecikti`, overdue: true, days: n });
+    else if (n <= REMINDER_DAYS) out.push({ text: n === 0 ? `${what} bugün` : `${what} ${n} gün içinde`, overdue: false, days: n });
+  };
+  byDate(v.inspectionDate, "Muayene");
+  byDate(v.nextServiceDate, "Bakım");
+  if (v.nextServiceMileage != null && v.mileage != null) {
+    const left = v.nextServiceMileage - v.mileage;
+    if (left <= 0) out.push({ text: "Bakım kilometresi geçti", overdue: true, days: -1 });
+    else if (left <= REMINDER_KM) out.push({ text: `Bakıma ${left.toLocaleString("tr-TR")} km kaldı`, overdue: false, days: 0 });
+  }
+  return out.sort((x, y) => x.days - y.days);
+}
+export const reminderBadge = (r) => `<span class="badge ${r.overdue ? "st-iptal" : "st-beklemede"}">${esc(r.text)}</span>`;
 export const MONTHS = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"];
 
 /* ---------- SVG ikonlar (Feather tarzı) ---------- */
@@ -141,6 +164,21 @@ export async function uploadImage(file) {
   if (res.status === 401) onUnauthorized();
   if (!res.ok) throw new Error(data.message || "Yükleme başarısız");
   return data.url;
+}
+
+/** Kimlik doğrulamalı dosya indirme (ör. .ics): bağlantı Authorization başlığı taşıyamadığı için fetch + blob. */
+export async function downloadFile(path, filename) {
+  const token = getToken();
+  const res = await fetch(API + path, { headers: token ? { Authorization: "Bearer " + token } : {} });
+  if (!res.ok) {
+    if (res.status === 401) onUnauthorized();
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.message || "İndirme başarısız");
+  }
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement("a");
+  a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 /* ---------- Toast ---------- */

@@ -244,11 +244,26 @@ function renderDashboard(c, s, pending, overdue, preview) {
         <div class="card"><div class="card-head"><h3>${icon("wrench", 18)} Usta İş Yükü</h3>${preview ? "" : `<span class="muted" style="font-size:13px">${s.availableMechanics}/${s.mechanics} müsait</span>`}</div>
           <div class="card-body">${s.mechanicLoad.length ? `<div class="chart">${s.mechanicLoad.map((m) => `
             <div class="bar-row wide"><span class="lbl">${esc(m.name)}${m.available ? "" : ' <span class="muted">(meşgul)</span>'}</span><div class="bar-track"><div class="bar-fill" data-w="${(m.activeAppointments / maxLoad) * 100}"></div></div><span class="cnt">${m.activeAppointments}</span></div>`).join("")}</div>` : emptyState(preview ? "Yaklaşan işinize henüz usta atanmadı." : "Henüz usta yok.")}</div></div>
+        ${!preview && s.vehicleReminders && s.vehicleReminders.length ? reminderCard(s) : ""}
         <div class="mini-stats">${preview ? "" : `<span class="chip">${icon("users", 14)} ${s.customers} müşteri</span>`}<span class="chip">${icon("car", 14)} ${s.vehicles} araç</span></div>
       </div>
     </div>`;
   $$("[data-count]").forEach((el) => countUp(el, +el.dataset.count));
   requestAnimationFrame(() => $$(".bar-fill").forEach((b) => (b.style.width = b.dataset.w + "%")));
+}
+
+/** Yaklaşan / geciken muayene ve bakım: yönetici müşteriyi arayıp randevu önerebilir. */
+function reminderCard(s) {
+  const today = todayIso();
+  const rows = s.vehicleReminders.map((r) => {
+    const late = r.dueDate < today;
+    const p = dateParts(r.dueDate + "T00:00:00");
+    return `<div class="recent-row"><span><span class="plate-inline">${esc(r.plate)}</span> <span class="rem-car">${esc(r.customerName)}</span>
+      ${r.customerPhone ? `<br><a href="tel:${esc(r.customerPhone)}">${esc(r.customerPhone)}</a>` : ""}</span>
+      <span class="badge ${late ? "st-iptal" : "st-beklemede"}">${r.kind === "MUAYENE" ? "Muayene" : "Bakım"} · ${p.d} ${p.m}${late ? " (gecikti)" : ""}</span></div>`;
+  }).join("");
+  return `<div class="card"><div class="card-head"><h3>${icon("clipboard", 18)} Yaklaşan muayene / bakım</h3><span class="rem-count">${s.vehicleRemindersTotal} araç</span></div>
+    <div class="card-body">${rows}${s.vehicleRemindersTotal > s.vehicleReminders.length ? `<p class="form-hint">İlk ${s.vehicleReminders.length} araç gösteriliyor (en yakın tarih önce).</p>` : ""}</div></div>`;
 }
 
 /** Panel satırı: saat, müşteri/araç, hızlı eylemler (önizlemede eylem yok). */
