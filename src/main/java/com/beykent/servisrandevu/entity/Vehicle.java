@@ -3,6 +3,7 @@ package com.beykent.servisrandevu.entity;
 import jakarta.persistence.*;
 import lombok.*;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -47,6 +48,18 @@ public class Vehicle {
     /** Aracin gorsel adresi (UI kartinda gosterilir). Opsiyonel. */
     @Column(name = "image_url", length = 500)
     private String imageUrl;
+
+    /** Sonraki muayene tarihi (opsiyonel). Hatirlatma icin; gecmis tarih "gecikti" demektir. */
+    @Column(name = "inspection_date")
+    private LocalDate inspectionDate;
+
+    /** Sonraki bakim tarihi (opsiyonel). */
+    @Column(name = "next_service_date")
+    private LocalDate nextServiceDate;
+
+    /** Sonraki bakim kilometresi (opsiyonel; mevcut km'den buyuk olmali). */
+    @Column(name = "next_service_mileage")
+    private Integer nextServiceMileage;
 
     /** Aracin sahibi. LAZY: gerek olmadikca musteri yuklenmez. */
     @ManyToOne(fetch = FetchType.LAZY, optional = false)

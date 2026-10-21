@@ -15,12 +15,16 @@ import jakarta.validation.Valid;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 
 /**
@@ -82,6 +86,16 @@ public class ServiceAppointmentController {
     @Operation(summary = "Id ile randevu getir")
     public ResponseEntity<ServiceAppointmentResponse> getById(@PathVariable Long id) {
         return ResponseEntity.ok(appointmentService.getById(id));
+    }
+
+    @GetMapping("/{id}/calendar.ics")
+    @Operation(summary = "Takvime ekle: randevunun iCalendar (.ics) dosyasi (yalnizca BEKLEMEDE/ONAYLANDI)")
+    public ResponseEntity<String> calendar(@PathVariable Long id) {
+        return ResponseEntity.ok()
+                .contentType(new MediaType("text", "calendar", StandardCharsets.UTF_8))
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment()
+                        .filename("randevu-" + id + ".ics").build().toString())
+                .body(appointmentService.calendar(id));
     }
 
     @PutMapping("/{id}")

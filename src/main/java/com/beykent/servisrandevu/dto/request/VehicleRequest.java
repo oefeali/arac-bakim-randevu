@@ -1,5 +1,7 @@
 package com.beykent.servisrandevu.dto.request;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -12,6 +14,8 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+
+import java.time.LocalDate;
 
 /**
  * Arac olusturma/guncelleme istek modeli.
@@ -57,4 +61,20 @@ public class VehicleRequest {
     @Size(max = 500, message = "Görsel adresi en fazla 500 karakter olabilir")
     @Pattern(regexp = "^$|^/(uploads|img)/[A-Za-z0-9_./-]+$", message = "Görsel adresi geçersiz. Lütfen yükleme özelliğini kullanın.")
     private String imageUrl;
+
+    /** Sonraki muayene tarihi (opsiyonel; gecikmis muayene de kaydedilebilir). */
+    private LocalDate inspectionDate;
+
+    /** Sonraki bakim tarihi (opsiyonel). */
+    private LocalDate nextServiceDate;
+
+    /** Sonraki bakim kilometresi (opsiyonel; asagidaki kural negatif degeri de reddeder). */
+    private Integer nextServiceMileage;
+
+    /** Bakim km'si verildiyse mevcut km'den buyuk olmali (gecmis km'ye hatirlatma anlamsiz). Hata alani: nextServiceMileageAboveCurrent. */
+    @JsonIgnore
+    @AssertTrue(message = "Sonraki bakım kilometresi mevcut kilometreden büyük olmalı")
+    public boolean isNextServiceMileageAboveCurrent() {
+        return nextServiceMileage == null || mileage == null || nextServiceMileage > mileage;
+    }
 }

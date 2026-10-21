@@ -1,5 +1,6 @@
 package com.beykent.servisrandevu.service.impl;
 
+import com.beykent.servisrandevu.config.SiteProperties;
 import com.beykent.servisrandevu.dto.request.AppointmentManageRequest;
 import com.beykent.servisrandevu.dto.request.AppointmentStatusUpdateRequest;
 import com.beykent.servisrandevu.dto.request.ServiceAppointmentRequest;
@@ -23,6 +24,8 @@ import com.beykent.servisrandevu.security.CurrentUser;
 import com.beykent.servisrandevu.service.BookingPolicy;
 import com.beykent.servisrandevu.service.GuestPolicy;
 import com.beykent.servisrandevu.service.ServiceAppointmentService;
+import com.beykent.servisrandevu.util.IcsCalendar;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.security.access.AccessDeniedException;
@@ -32,6 +35,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -76,6 +80,8 @@ public class ServiceAppointmentServiceImpl implements ServiceAppointmentService 
     private final BookingPolicy bookingPolicy;
     private final BookingLockRepository bookingLock;
     private final GuestPolicy guestPolicy;
+    private final SiteProperties site;
+    private final ApplicationEventPublisher events;
 
     public ServiceAppointmentServiceImpl(ServiceAppointmentRepository appointmentRepository,
                                          VehicleRepository vehicleRepository,
@@ -84,8 +90,12 @@ public class ServiceAppointmentServiceImpl implements ServiceAppointmentService 
                                          CurrentUser currentUser,
                                          BookingPolicy bookingPolicy,
                                          BookingLockRepository bookingLock,
-                                         GuestPolicy guestPolicy) {
+                                         GuestPolicy guestPolicy,
+                                         SiteProperties site,
+                                         ApplicationEventPublisher events) {
         this.guestPolicy = guestPolicy;
+        this.site = site;
+        this.events = events;
         this.bookingLock = bookingLock;
         this.appointmentRepository = appointmentRepository;
         this.vehicleRepository = vehicleRepository;
@@ -336,6 +346,38 @@ public class ServiceAppointmentServiceImpl implements ServiceAppointmentService 
                     .build());
         }
         return SlotsResponse.builder().date(day).open(true).capacity(capacity).slots(slots).build();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public String calendar(Long id) {
+        ServiceAppointment a = findAccessibleOrThrow(appointmentRepository.findById(id), id);
+        AppointmentStatus status = a.getStatus();
+        if (status != AppointmentStatus.BEKLEMEDE && status != AppointmentStatus.ONAYLANDI) {
+            throw new BusinessRuleException("Yalnızca bekleyen veya onaylanmış randevu takvime eklenebilir. Mevcut durum: " + status);
+        }
+        Vehicle v = a.getVehicle();
+        StringBuilder desc = new StringBuilder()
+                .append("Araç: ").append(v.getBrand()).append(' ').append(v.getModel()).append(" (").append(v.getPlate()).append(')')
+                .append("\nDurum: ").append(status == AppointmentStatus.ONAYLANDI ? "Onaylandı" : "Servis onayı bekleniyor");
+        if (a.getMechanic() != null) {
+            desc.append("\nUsta: ").append(a.getMechanic().getFirstName()).append(' ').append(a.getMechanic().getLastName());
+        }
+        if (a.getAdminNote() != null) {
+            desc.append("\nServis notu: ").append(a.getAdminNote());
+        }
+        if (!site.phone().isBlank()) {
+            desc.append("\nTelefon: ").append(site.phone());
+        }
+        return IcsCalendar.event(new IcsCalendar.Event(
+                "appointment-" + a.getId() + "@autoservis",
+                bookingPolicy.now().atZone(ZoneId.systemDefault()).toInstant(),
+                a.getAppointmentDate(),
+                a.getServiceType().durationMinutes(),
+                a.getServiceType().label() + " — " + v.getPlate() + " (" + site.name() + ")",
+                desc.toString(),
+                site.address(),
+                status == AppointmentStatus.ONAYLANDI));
     }
 
     @Override

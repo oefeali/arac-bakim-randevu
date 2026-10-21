@@ -1,5 +1,7 @@
 package com.beykent.servisrandevu.service;
 
+import org.springframework.context.ApplicationEventPublisher;
+import com.beykent.servisrandevu.config.SiteProperties;
 import com.beykent.servisrandevu.config.BookingProperties;
 import com.beykent.servisrandevu.dto.request.ServiceAppointmentRequest;
 import com.beykent.servisrandevu.entity.Customer;
@@ -52,6 +54,7 @@ abstract class AppointmentServiceTestBase {
     @Mock CurrentUser currentUser;
     @Mock BookingLockRepository bookingLock;
     @Mock GuestPolicy guestPolicy;
+    @Mock ApplicationEventPublisher events;
 
     ServiceAppointmentServiceImpl service;
     Vehicle vehicle;
@@ -62,7 +65,8 @@ abstract class AppointmentServiceTestBase {
         BookingPolicy policy = new BookingPolicy(
                 new BookingProperties(9, 18, 60, 12, 13, Set.of(DayOfWeek.SUNDAY), 60, 2), clock);
         service = new ServiceAppointmentServiceImpl(appointmentRepository, vehicleRepository, mechanicRepository,
-                new ServiceAppointmentMapper(), currentUser, policy, bookingLock, guestPolicy);
+                new ServiceAppointmentMapper(), currentUser, policy, bookingLock, guestPolicy,
+                new SiteProperties("AutoServis", "", "", ""), events);
 
         Customer owner = Customer.builder().id(10L).firstName("Ahmet").lastName("Yilmaz").phone("5321112233").build();
         vehicle = Vehicle.builder().id(1L).plate("34 ABC 34").brand("Toyota").model("Corolla").customer(owner).build();

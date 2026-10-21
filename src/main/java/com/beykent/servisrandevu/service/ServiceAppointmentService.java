@@ -63,4 +63,10 @@ public interface ServiceAppointmentService {
      * @return iptal edilen talep sayisi
      */
     int expireStalePending();
+
+    /**
+     * "Takvime ekle": randevunun iCalendar (.ics) metni. Sahiplik kurali digerleriyle ayni (baskasinin randevusu 404);
+     * yalnizca BEKLEMEDE ve ONAYLANDI randevular icin uretilir (digerleri 409).
+     */
+    String calendar(Long id);
 }

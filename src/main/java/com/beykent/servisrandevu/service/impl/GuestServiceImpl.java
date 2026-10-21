@@ -243,9 +243,13 @@ public class GuestServiceImpl implements GuestService {
         Collections.shuffle(pool, random);
         Vehicle first = saveVehicle(customer, pool.get(0));
         Vehicle second = saveVehicle(customer, pool.get(1));
+        LocalDate today = LocalDate.now(clock);
+        // hatirlatici demoda bos gorunmesin: biri yaklasan muayene, digeri km'si yaklasan bakim
+        first.setInspectionDate(today.plusDays(18));
+        second.setNextServiceDate(today.plusDays(75));
+        second.setNextServiceMileage(second.getMileage() + 600);
 
         List<Mechanic> mechanics = mechanicRepository.findAll().stream().filter(Mechanic::isAvailable).toList();
-        LocalDate today = LocalDate.now(clock);
         saveAppointment(first, ServiceType.PERIYODIK_BAKIM, AppointmentStatus.TAMAMLANDI,
                 "Yağ ve filtre değişimi", "3500", pastBusinessDay(today, 21), 10, anyOf(mechanics));
         saveAppointment(second, ServiceType.LASTIK, AppointmentStatus.TAMAMLANDI,
