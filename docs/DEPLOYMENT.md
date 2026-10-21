@@ -88,6 +88,8 @@ java -jar target/servis-randevu-*.jar
 | `PORT` | Dinlenecek port (Render/Heroku verir; varsayılan `8080`) |
 | `JAVA_OPTS` | JVM bayrakları (Docker imajı; varsayılan `-XX:MaxRAMPercentage=75`) |
 | `SITE_NAME` / `SITE_CONTACT_EMAIL` | Gizlilik/KVKK sayfasında görünen veri sorumlusu bilgisi |
+| `SITE_ADDRESS` / `SITE_PHONE` | Tanıtım sayfasındaki adres ve telefon (boşsa satır gösterilmez) |
+| `GUEST_AUTO_APPROVE_SECONDS` | Demoda misafir talebinin otomatik onay gecikmesi (varsayılan `45`, `-1` kapalı) |
 | `SWAGGER_ENABLED` | `false` → OpenAPI/Swagger kapanır (gerçek üretimde önerilir) |
 | `GUEST_LOGIN_ENABLED` | Misafir girişi (varsayılan `false`; `demo` profilinde `true`) |
 | `GUEST_TTL_HOURS` / `GUEST_MAX_ACTIVE` / `GUEST_MAX_PER_HOUR_PER_IP` | Misafir ömrü (6), eşzamanlı tavan (150), IP başına saatlik oturum (5) |

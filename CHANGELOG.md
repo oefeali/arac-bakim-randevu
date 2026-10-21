@@ -3,6 +3,24 @@
 All notable changes are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project
 uses [Semantic Versioning](https://semver.org/). *(Türkçe özet her sürümün başındadır.)*
 
+## [1.3.0] — 2026-10-21
+
+**TR:** "Canlı demo kendini anlatsın" paketi: girişsiz tanıtım sayfası (hizmet, süre, tahmini ücret, çalışma saatleri), demoda misafir
+talebinin otomatik onayı, misafire salt okunur Servis Paneli, sade sayfa başlıkları, telefon için daha kısa üst çubuk.
+
+### Added
+- **Landing page** for visitors who are not signed in: services with duration and estimated price, opening hours read from the booking
+  rules (`GET /api/v1/public/site` → `hours`), optional address/phone (`SITE_ADDRESS`, `SITE_PHONE`), one-click guest login.
+- **Demo auto-approval:** guest requests are approved after `GUEST_AUTO_APPROVE_SECONDS` (45) with a free mechanic, an estimated price
+  and a note that says it is a demo approval. Only guest accounts are touched; guests remain customer-only.
+- **Servis Paneli** for guests: the admin dashboard computed from their own appointments, read-only.
+- The booking wizard shows duration and estimated price per service and on the summary.
+
+### Changed
+- Kicker labels above headings removed; page titles match the menu.
+- Phones: account menu on the first row, the menu scrolls on one line, the header is not sticky (header 210 → 112 px for guests).
+- Accessibility: link colour and amber/green badge text darkened to at least 4.5:1.
+
 ## [1.2.0] — 2026-10-21
 
 **TR:** "Doğru ve dürüst" paketi — [gereksinim analizinin](docs/GEREKSINIM_ANALIZI.md) ilk adımı. Tarihi geçmiş randevular artık sonsuza kadar

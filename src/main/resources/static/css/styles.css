@@ -110,7 +110,7 @@ p { text-wrap: pretty; }
 
 /* ---------- Tanıtım sayfası (girişsiz ilk ekran) ---------- */
 .l-hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: 64px; align-items: center; padding: 24px 0 96px; }
-.l-hero h1 { font-size: clamp(40px, 5.2vw, 68px); font-weight: 300; line-height: 1.04; letter-spacing: -.035em; margin: 0 0 24px; max-width: 13ch; }
+.l-hero h1 { font-size: clamp(40px, 5.2vw, 68px); font-weight: 300; line-height: 1.04; letter-spacing: -.035em; margin: 0 0 24px; max-width: 15ch; }
 .l-hero p { font-size: 18px; max-width: 44ch; margin: 0 0 36px; text-wrap: pretty; }
 .l-note { font-size: 13px; color: var(--text-2); margin: 16px 0 0; max-width: 46ch; }
 .l-art { aspect-ratio: 4 / 3; border-radius: var(--r); background: #0d1520 url("/img/hero.svg") center / cover no-repeat; box-shadow: 0 30px 60px -28px rgba(10, 10, 10, .45); }

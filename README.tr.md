@@ -11,7 +11,7 @@ servis yöneticisi talepleri onaylar, usta atar ve günü bir yönetim panelinde
 ![Java 17](https://img.shields.io/badge/Java-17-orange)
 ![Spring Boot 3.5](https://img.shields.io/badge/Spring%20Boot-3.5-6db33f)
 ![Spring Security](https://img.shields.io/badge/Spring%20Security-JWT-6db33f)
-![Testler](https://img.shields.io/badge/test-171%20ge%C3%A7iyor-brightgreen)
+![Testler](https://img.shields.io/badge/test-172%20ge%C3%A7iyor-brightgreen)
 ![Kapsam](https://img.shields.io/badge/kapsam-94%25-brightgreen)
 ![Lisans MIT](https://img.shields.io/badge/lisans-MIT-blue)
 
@@ -45,7 +45,11 @@ Proje, ziyaretçinin kayıt olmadan deneyebilmesi için **herkese açık demo mo
 
 1. Siteyi açın ve **“Misafir olarak dene”** düğmesine basın.
 2. İki örnek araç ve biraz servis geçmişi olan, **size özel geçici bir hesap** açılır — verinizi kimse göremez.
-3. Gerçek müşteri gibi randevu alın, düzenleyin, iptal edin. Hesap birkaç saat sonra otomatik silinir.
+3. Gerçek müşteri gibi randevu alın, düzenleyin, iptal edin. Demoda servis rolünü sunucu oynar: yeni talep **yaklaşık bir dakika
+   içinde otomatik onaylanır** (usta, tahmini ücret ve demo onayı olduğunu belirten not).
+4. **Servis Paneli**'nde yönetim panelini kendi randevularınızla (salt okunur) görün. Hesap birkaç saat sonra otomatik silinir.
+
+Giriş yapmamış ziyaretçi önce hizmetleri, sürelerini, tahmini ücretleri ve çalışma saatlerini gösteren tanıtım sayfasını görür.
 
 Misafirler **yalnızca müşteridir — yönetici erişimi yoktur** (her yönetici uç noktası `403` döner). Dosya yükleme, parola değiştirme ve hesap silme
 misafire kapalıdır; misafir başına kotalar (araç, aktif randevu) ve IP başına sınırlar demoyu herkes için kullanılabilir tutar.
@@ -249,7 +253,7 @@ Kalan riskler (e-posta doğrulaması yok, tek sunucu için bellek içi hız sın
 ## Testler
 
 ```bash
-./mvnw verify        # 171 test + kapsam raporu (target/site/jacoco/index.html)
+./mvnw verify        # 172 test + kapsam raporu (target/site/jacoco/index.html)
 ```
 
 **~%94 satır kapsamı.** Birim testleri (sabit `Clock` ile randevu kuralları, durum makinesi, politika, plaka normalizasyonu, giriş/hız sınırları, yükleme imzaları);
