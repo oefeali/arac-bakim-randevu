@@ -55,4 +55,12 @@ public interface ServiceAppointmentService {
 
     /** Bir gunun saat dilimleri ve doluluk durumu. {@code vehicleId} verilirse arac cakismasi da isaretlenir. */
     SlotsResponse getSlots(LocalDate date, Long vehicleId);
+
+    /**
+     * Randevu gunu gecmis ama hic onaylanmamis (BEKLEMEDE) talepleri IPTAL eder; var olan not korunur.
+     * Kullanici baglami gerektirmez (zamanlanmis is cagirir).
+     *
+     * @return iptal edilen talep sayisi
+     */
+    int expireStalePending();
 }

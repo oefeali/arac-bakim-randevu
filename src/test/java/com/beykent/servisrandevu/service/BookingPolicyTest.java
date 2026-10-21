@@ -27,7 +27,7 @@ class BookingPolicyTest {
     }
 
     private BookingPolicy defaults() {
-        return policy(new BookingProperties(9, 18, 60, 12, 13, Set.of(DayOfWeek.SUNDAY), 60));
+        return policy(new BookingProperties(9, 18, 60, 12, 13, Set.of(DayOfWeek.SUNDAY), 60, 2));
     }
 
     @Test
@@ -41,7 +41,7 @@ class BookingPolicyTest {
     @Test
     @DisplayName("30 dakikalik dilim ve ogle arasi olmadan dogru uretilir")
     void halfHourSlots() {
-        BookingPolicy p = policy(new BookingProperties(9, 11, 30, 0, 0, Set.of(), 30));
+        BookingPolicy p = policy(new BookingProperties(9, 11, 30, 0, 0, Set.of(), 30, 2));
         assertThat(p.slotTimes()).containsExactly(
                 LocalTime.of(9, 0), LocalTime.of(9, 30), LocalTime.of(10, 0), LocalTime.of(10, 30));
     }
@@ -75,9 +75,11 @@ class BookingPolicyTest {
     @Test
     @DisplayName("gecersiz yapilandirma baslangicta reddedilir")
     void invalidProps() {
-        assertThatThrownBy(() -> new BookingProperties(18, 9, 60, 12, 13, Set.of(), 60))
+        assertThatThrownBy(() -> new BookingProperties(18, 9, 60, 12, 13, Set.of(), 60, 2))
                 .isInstanceOf(IllegalStateException.class);
-        assertThatThrownBy(() -> new BookingProperties(9, 18, 5, 12, 13, Set.of(), 60))
+        assertThatThrownBy(() -> new BookingProperties(9, 18, 5, 12, 13, Set.of(), 60, 2))
+                .isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> new BookingProperties(9, 18, 60, 12, 13, Set.of(), 60, 73))
                 .isInstanceOf(IllegalStateException.class);
     }
 }

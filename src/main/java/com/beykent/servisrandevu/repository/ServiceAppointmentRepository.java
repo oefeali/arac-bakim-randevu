@@ -121,6 +121,21 @@ public interface ServiceAppointmentRepository
     @Query("update ServiceAppointment a set a.mechanic = null where a.mechanic.id = :mechanicId")
     void unassignMechanic(@Param("mechanicId") Long mechanicId);
 
+    /**
+     * {@code cutoff} oncesine ait, hala BEKLEMEDE olan talepleri IPTAL eder (not bossa {@code note} yazilir).
+     * Toplu guncelleme {@code @UpdateTimestamp}'i tetiklemedigi icin {@code updatedAt} elle verilir.
+     */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("""
+            update ServiceAppointment a
+               set a.status = com.beykent.servisrandevu.enums.AppointmentStatus.IPTAL,
+                   a.adminNote = coalesce(a.adminNote, :note),
+                   a.updatedAt = :now
+             where a.status = com.beykent.servisrandevu.enums.AppointmentStatus.BEKLEMEDE
+               and a.appointmentDate < :cutoff""")
+    int cancelStalePending(@Param("cutoff") LocalDateTime cutoff, @Param("note") String note,
+                           @Param("now") LocalDateTime now);
+
     // ---------------- Istatistik ----------------
 
     /** Duruma gore randevu sayilari ([durum, adet]). */

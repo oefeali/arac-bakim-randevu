@@ -31,6 +31,7 @@ class GuestDisabledIntegrationTest extends AbstractIntegrationTest {
     void siteInfoAndNoScheduler() throws Exception {
         JsonNode n = read(mvc.perform(get("/api/v1/public/site")).andExpect(status().isOk()).andReturn());
         assertThat(n.get("guestLogin").asBoolean()).isFalse();
+        assertThat(n.path("cancelCutoffHours").asInt(-1)).isEqualTo(2); // musteri arayuzu iptal dugmesini buna gore kapatir
         assertThat(context.getBeanNamesForType(com.beykent.servisrandevu.config.GuestCleanupJob.class)).isEmpty();
     }
 }

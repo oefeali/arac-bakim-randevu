@@ -60,7 +60,7 @@ abstract class AppointmentServiceTestBase {
     void baseSetUp() {
         Clock clock = Clock.fixed(NOW.atZone(ZONE).toInstant(), ZONE);
         BookingPolicy policy = new BookingPolicy(
-                new BookingProperties(9, 18, 60, 12, 13, Set.of(DayOfWeek.SUNDAY), 60), clock);
+                new BookingProperties(9, 18, 60, 12, 13, Set.of(DayOfWeek.SUNDAY), 60, 2), clock);
         service = new ServiceAppointmentServiceImpl(appointmentRepository, vehicleRepository, mechanicRepository,
                 new ServiceAppointmentMapper(), currentUser, policy, bookingLock, guestPolicy);
 

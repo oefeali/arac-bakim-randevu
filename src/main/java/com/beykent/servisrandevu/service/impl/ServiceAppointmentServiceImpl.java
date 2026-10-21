@@ -65,6 +65,9 @@ public class ServiceAppointmentServiceImpl implements ServiceAppointmentService 
     /** Yeni kayitta "kendisi haric" filtresinin etkisiz kalmasi icin (hicbir id -1 degildir). */
     private static final long NO_EXCLUDE = -1L;
 
+    /** Otomatik iptal edilen talebe musterinin gordugu aciklama. */
+    static final String STALE_NOTE = "Randevu günü geçtiği hâlde onaylanmadığı için talep otomatik iptal edildi.";
+
     private final ServiceAppointmentRepository appointmentRepository;
     private final VehicleRepository vehicleRepository;
     private final MechanicRepository mechanicRepository;
@@ -206,11 +209,29 @@ public class ServiceAppointmentServiceImpl implements ServiceAppointmentService 
                 throw new BusinessRuleException(
                         "Devam eden veya sonuçlanmış randevu iptal edilemez. Mevcut durum: " + current);
             }
+            // Onaylanan saat ustaya ayrilmistir: son anda iptal yerine servis aranmali
+            int cutoff = bookingPolicy.cancelCutoffHours();
+            if (current == AppointmentStatus.ONAYLANDI
+                    && bookingPolicy.now().isAfter(appointment.getAppointmentDate().minusHours(cutoff))) {
+                throw new BusinessRuleException(
+                        "Onaylanmış randevu, saatine %d saatten az kala iptal edilemez. Lütfen servisi arayın.".formatted(cutoff));
+            }
         }
 
         // Is kurali: durum gecisi mantikli olmali (or. TAMAMLANDI -> BEKLEMEDE yasak)
         if (!current.canTransitionTo(target)) {
             throw new BusinessRuleException("Geçersiz durum geçişi: %s -> %s".formatted(current, target));
+        }
+
+        // Zaman kurallari: gunu gecmis talep onaylanmaz (ayni gun serbest: musteri kapida olabilir);
+        // "gelmedi" ancak randevu saati geldikten sonra denebilir
+        LocalDateTime now = bookingPolicy.now();
+        LocalDateTime date = appointment.getAppointmentDate();
+        if (target == AppointmentStatus.ONAYLANDI && date.toLocalDate().isBefore(now.toLocalDate())) {
+            throw new BusinessRuleException("Tarihi geçmiş randevu onaylanamaz. Tarihini güncelleyin veya iptal edin.");
+        }
+        if (target == AppointmentStatus.GELMEDI && date.isAfter(now)) {
+            throw new BusinessRuleException("Randevu saati gelmeden 'Gelmedi' olarak işaretlenemez.");
         }
 
         if (currentUser.isAdmin()) {
@@ -315,6 +336,12 @@ public class ServiceAppointmentServiceImpl implements ServiceAppointmentService 
                     .build());
         }
         return SlotsResponse.builder().date(day).open(true).capacity(capacity).slots(slots).build();
+    }
+
+    @Override
+    public int expireStalePending() {
+        LocalDateTime now = bookingPolicy.now();
+        return appointmentRepository.cancelStalePending(now.toLocalDate().atStartOfDay(), STALE_NOTE, now);
     }
 
     // =========================================================

@@ -61,6 +61,11 @@ public class BookingPolicy {
         return props.maxAdvanceDays();
     }
 
+    /** Musteri onayli randevuyu saatine bu kadar saatten az kala iptal edemez. */
+    public int cancelCutoffHours() {
+        return props.cancelCutoffHours();
+    }
+
     public LocalDateTime now() {
         return LocalDateTime.now(clock);
     }
