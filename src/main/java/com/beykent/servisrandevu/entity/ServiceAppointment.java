@@ -57,6 +57,10 @@ public class ServiceAppointment {
     @Column(name = "admin_note", length = 500)
     private String adminNote;
 
+    /** 24 saat kala hatirlatma e-postasinin uretildigi an; doluysa ikinci kez gonderilmez. */
+    @Column(name = "reminder_sent_at")
+    private LocalDateTime reminderSentAt;
+
     /** Kayit zamani (eski kayitlarda null olabilir). */
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)

@@ -176,4 +176,11 @@ public interface ServiceAppointmentRepository
             group by a.mechanic.id""")
     List<Object[]> countActiveByMechanic(@Param("statuses") Collection<AppointmentStatus> statuses,
                                          @Param("from") LocalDateTime from);
+
+    /** Hatirlatma bekleyen onayli randevular ({@code from} <= saat < {@code to}); musteri ve usta ayni sorguda gelir. */
+    @Query("""
+            select a from ServiceAppointment a join fetch a.vehicle v join fetch v.customer left join fetch a.mechanic
+            where a.status = com.beykent.servisrandevu.enums.AppointmentStatus.ONAYLANDI
+              and a.reminderSentAt is null and a.appointmentDate >= :from and a.appointmentDate < :to""")
+    List<ServiceAppointment> findDueForReminder(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
 }

@@ -69,4 +69,12 @@ public interface ServiceAppointmentService {
      * yalnizca BEKLEMEDE ve ONAYLANDI randevular icin uretilir (digerleri 409).
      */
     String calendar(Long id);
+
+    /**
+     * Onayli ve 24 saat icinde baslayacak, hatirlatmasi henuz uretilmemis randevular icin hatirlatma e-postasi yayinlar ve
+     * randevuyu isaretler (bir kez). Kullanici baglami gerektirmez (zamanlanmis is cagirir).
+     *
+     * @return hatirlatma uretilen randevu sayisi
+     */
+    int sendDueReminders();
 }

@@ -24,6 +24,7 @@ import com.beykent.servisrandevu.security.CurrentUser;
 import com.beykent.servisrandevu.service.BookingPolicy;
 import com.beykent.servisrandevu.service.GuestPolicy;
 import com.beykent.servisrandevu.service.ServiceAppointmentService;
+import com.beykent.servisrandevu.notification.AppointmentMails;
 import com.beykent.servisrandevu.util.IcsCalendar;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.domain.Pageable;
@@ -69,6 +70,9 @@ public class ServiceAppointmentServiceImpl implements ServiceAppointmentService 
     /** Yeni kayitta "kendisi haric" filtresinin etkisiz kalmasi icin (hicbir id -1 degildir). */
     private static final long NO_EXCLUDE = -1L;
 
+    /** Onayli randevuya bu kadar saat kala hatirlatma e-postasi. */
+    private static final int REMINDER_HOURS = 24;
+
     /** Otomatik iptal edilen talebe musterinin gordugu aciklama. */
     static final String STALE_NOTE = "Randevu günü geçtiği hâlde onaylanmadığı için talep otomatik iptal edildi.";
 
@@ -82,6 +86,7 @@ public class ServiceAppointmentServiceImpl implements ServiceAppointmentService 
     private final GuestPolicy guestPolicy;
     private final SiteProperties site;
     private final ApplicationEventPublisher events;
+    private final AppointmentMails mails;
 
     public ServiceAppointmentServiceImpl(ServiceAppointmentRepository appointmentRepository,
                                          VehicleRepository vehicleRepository,
@@ -92,7 +97,9 @@ public class ServiceAppointmentServiceImpl implements ServiceAppointmentService 
                                          BookingLockRepository bookingLock,
                                          GuestPolicy guestPolicy,
                                          SiteProperties site,
-                                         ApplicationEventPublisher events) {
+                                         ApplicationEventPublisher events,
+                                         AppointmentMails mails) {
+        this.mails = mails;
         this.guestPolicy = guestPolicy;
         this.site = site;
         this.events = events;
@@ -260,6 +267,15 @@ public class ServiceAppointmentServiceImpl implements ServiceAppointmentService 
         }
 
         appointment.setStatus(target);
+        // e-posta islem tamamlaninca gider (MailEventListener); 24 saatten az kalmissa onay e-postasi hatirlatma yerine gecer
+        if (target == AppointmentStatus.ONAYLANDI) {
+            if (date.isBefore(now.plusHours(REMINDER_HOURS))) {
+                appointment.setReminderSentAt(now);
+            }
+            events.publishEvent(mails.approved(appointment));
+        } else if (target == AppointmentStatus.TAMAMLANDI) {
+            events.publishEvent(mails.completed(appointment));
+        }
         return appointmentMapper.toResponse(appointmentRepository.save(appointment));
     }
 
@@ -378,6 +394,17 @@ public class ServiceAppointmentServiceImpl implements ServiceAppointmentService 
                 desc.toString(),
                 site.address(),
                 status == AppointmentStatus.ONAYLANDI));
+    }
+
+    @Override
+    public int sendDueReminders() {
+        LocalDateTime now = bookingPolicy.now();
+        List<ServiceAppointment> due = appointmentRepository.findDueForReminder(now, now.plusHours(REMINDER_HOURS));
+        for (ServiceAppointment a : due) {
+            a.setReminderSentAt(now); // ayni randevuya ikinci kez gonderilmez
+            events.publishEvent(mails.reminder(a));
+        }
+        return due.size();
     }
 
     @Override

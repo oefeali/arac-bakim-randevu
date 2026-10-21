@@ -101,6 +101,12 @@
             <artifactId>spring-boot-starter-oauth2-resource-server</artifactId>
         </dependency>
 
+        <!-- E-posta bildirimleri (SMTP). MAIL_HOST bos ise hicbir sey gonderilmez, yalnizca loglanir (MailNotifier). -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-mail</artifactId>
+        </dependency>
+
         <!-- Birim testleri: JUnit 5 + Mockito (starter-test icinde gelir) -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

@@ -2,13 +2,15 @@ package com.beykent.servisrandevu.config;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.scheduling.annotation.EnableAsync;
 
 import java.time.Clock;
 
 /**
- * Genel uygulama bean'leri.
+ * Genel uygulama bean'leri. {@code @EnableAsync}: e-postalar istek is parcacigini bekletmeden gonderilir.
  */
 @Configuration
+@EnableAsync
 public class AppConfig {
 
     /**
