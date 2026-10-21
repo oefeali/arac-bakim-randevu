@@ -18,17 +18,28 @@ Başlangıç prototipinin (kimlik/rol yok, tek tip arayüz, 19 birim test) rol t
 - **Görseller:** belgelenemeyen lisanslı fotoğraflar çıkarıldı; özgün SVG çizimler (`scripts/generate_car_art.py`).
 - **Mühendislik:** 158 test (~%95 satır kapsamı).
 
-## Sıradaki
+## Sıradaki — kullanıcı odaklı paketler
+
+Kaynak: [GEREKSINIM_ANALIZI.md](GEREKSINIM_ANALIZI.md) (gerçek kullanıcı gözünden analiz, 2026-10-21). Sıra, etki × güven ÷ efor puanına ve
+"para harcanmayacak" kısıtına göredir. Her paket kendi başına yayınlanabilir.
+
+| Sürüm | Paket | İçerik | Kimin sorununu çözer | Durum |
+|---|---|---|---|---|
+| **v1.2** | **A — Doğru ve dürüst** | "Gelmedi" durumu · onaylanmamış geçmiş taleplerin otomatik iptali · geçmişe onay yok · panelde *sonuç bekleyen* randevular · onaylı randevuya iptal son süresi · `+90 (532) …` biçimli telefon | Yönetici (yanlış sayılar), müşteri (çelişkili ekran) | Devam ediyor — [plan](plans/2026-10-21-paket-a.md) |
+| v1.3 | B — Canlı demo kendini anlatsın | Herkese açık tanıtım bölümü (hizmetler, süre/fiyat aralığı, saatler, adres) · misafirin servis tarafını da görmesi · misafir randevusunun kendiliğinden ilerlemesi | Demo ziyaretçisi / işe alımcı, yeni müşteri | Planlandı |
+| v1.4 | C — Randevudan sonra da bilgilendir | Muayene / bakım hatırlatıcısı · takvime ekle (`.ics`) · e-posta bildirimleri (onay, hatırlatma, araç hazır) · parola sıfırlama | Müşteri | Planlandı |
+| v1.5 | D — Atölyenin gerçek zamanı | Haftalık usta × saat takvimi · iş kalemleri + müşterinin ek iş onayı · hizmete göre süre + uzmanlık eşleşmesi | Yönetici, müşteri (şeffaflık) | Planlandı |
+
+**Bilinçli olarak kapsam dışı:** online ödeme, SMS/WhatsApp (ücretli), stok/muhasebe/e-fatura, çoklu şube, yerel mobil uygulama.
+
+## Teknik borç (paketlerle birlikte ele alınır)
 
 | Fikir | Neden |
 |---|---|
 | Flyway + MySQL Testcontainers | Sürümlü şema; MySQL profilini CI'da gerçekten doğrulamak |
-| E-posta doğrulaması + bildirimler (onay/hatırlatma) | Hesap sahteciliğini azaltır; müşteri randevu durumunu e-postayla öğrenir |
-| Parola sıfırlama | Şu an yalnızca "parolamı değiştir" var |
+| E-posta doğrulaması | Hesap sahteciliğini azaltır (C paketinin e-posta altyapısıyla) |
 | HttpOnly çerez + CSRF veya yenileme jetonu | Jetonu `localStorage`'dan çıkarmak, oturum iptali |
 | Paylaşımlı hız sınırı deposu (Redis) | Çoklu sunucuda giriş/kayıt sınırlarının genel olması |
 | Soft-delete + denetim kaydı (audit log) | Silinen/değişen kayıtların izi; "kim neyi onayladı" |
-| Fatura / ödeme | Tamamlanan işten fatura; tahmini ücret yanında nihai ücret |
-| Usta takvimi / vardiya | Kapasiteyi "müsait usta sayısı"ndan gerçek vardiyaya taşımak |
 | Playwright uçtan uca testleri | Arayüz etkileşimlerini (sihirbaz, modal) CI'da doğrulamak |
 | Demo için kalıcı veritabanı (ücretsiz Postgres) + `postgres` profili | Uyku/yeniden başlatmada verinin silinmemesi (şimdilik bellek içi) |
