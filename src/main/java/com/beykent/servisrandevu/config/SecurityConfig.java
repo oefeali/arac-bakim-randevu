@@ -60,7 +60,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         // arayuz (statik dosyalar) ve yuklenen arac gorselleri
                         .requestMatchers(HttpMethod.GET, "/", "/index.html", "/favicon.ico",
-                                "/css/**", "/js/**", "/img/**", "/uploads/**").permitAll()
+                                "/css/**", "/js/**", "/img/**", "/fonts/**", "/uploads/**").permitAll()
                         .requestMatchers("/error").permitAll()
                         // saglik kontrolu ve API dokumantasyonu
                         .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()

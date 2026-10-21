@@ -2,6 +2,20 @@
    AutoServis — Minimal lüks (açık/premium) tema
    Beyaz · bol boşluk · tek aksan (#00ADEF) · cevrimdisi
    =========================================================== */
+
+/* Archivo (OFL, /fonts/OFL.txt): kendi sunucumuzdan, tek değişken dosya tüm ağırlıkları taşır.
+   latin-ext ş/ğ/İ ve ₺ içindir; tarayıcı yalnızca sayfada geçen aralığı indirir. */
+@font-face {
+  font-family: "Archivo"; font-style: normal; font-weight: 100 900; font-display: swap;
+  src: url("/fonts/archivo-latin-wght-normal.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Archivo"; font-style: normal; font-weight: 100 900; font-display: swap;
+  src: url("/fonts/archivo-latin-ext-wght-normal.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
 :root {
   --bg: #ffffff;
   --soft: #f4f4f4;
@@ -32,14 +46,17 @@
 html { scroll-behavior: smooth; }
 html, body { margin: 0; }
 body {
-  font-family: "Inter", "Helvetica Neue", Arial, sans-serif;
+  font-family: "Archivo", "Helvetica Neue", Arial, sans-serif;
   color: var(--text); background: var(--bg); font-size: 16px; line-height: 1.6;
   -webkit-font-smoothing: antialiased; min-height: 100vh;
 }
 .ic { flex: none; vertical-align: middle; }
 .container { max-width: var(--maxw); margin: 0 auto; padding: 0 32px; }
 .micro { font-size: 12px; letter-spacing: .14em; text-transform: uppercase; color: var(--text-2); font-weight: 600; }
-h1, h2, h3, h4 { color: var(--ink); font-weight: 400; letter-spacing: -.02em; }
+h1, h2, h3, h4 { color: var(--ink); font-weight: 400; letter-spacing: -.02em; text-wrap: balance; }
+p { text-wrap: pretty; }
+/* Sayılar alt alta hizalansın: saat, tarih, ücret, plaka ve istatistikler */
+.stat-val, .hero-meta .m-num, .date-chip .d, .price, .sched-time, .table, .cal-day, .slot, .plate-badge, .plate-inline, .bar-row .cnt { font-variant-numeric: tabular-nums; }
 
 /* ---------------- Ust navigasyon ---------------- */
 .topnav { position: sticky; top: 0; z-index: 30; background: rgba(255, 255, 255, .85); backdrop-filter: blur(14px); border-bottom: 1px solid var(--line); }
@@ -422,11 +439,17 @@ body.is-auth .page { min-height: 100vh; }
 .recent-row { display: flex; align-items: center; justify-content: space-between; margin: 0 0 16px; gap: 12px; }
 .sched-row { display: grid; grid-template-columns: 70px 1fr auto auto; align-items: center; gap: 14px; padding: 14px 0; border-bottom: 1px solid var(--line); }
 .sched-row:last-child { border-bottom: none; }
+/* Satır ekrana değil kartına göre dizilir: dar kartta (dizüstü yan yana sütun, telefon) durum ve düğmeler alt satıra iner */
+.card-body:has(> .sched-row) { container-type: inline-size; }
+@container (max-width: 560px) {
+  .sched-row { grid-template-columns: 60px minmax(0, 1fr); }
+  .sched-row .badge, .sched-row .row-actions { grid-column: 2; justify-self: start; }
+}
 .sched-time { display: flex; flex-direction: column; line-height: 1.25; }
 .sched-time strong { font-size: 18px; font-weight: 500; color: var(--ink); }
 .sched-time span { font-size: 12px; color: var(--text-2); }
 .sched-title { color: var(--ink); font-weight: 500; }
-.plate-inline { display: inline-block; background: var(--ink); color: #fff; font-weight: 600; letter-spacing: .05em; padding: 2px 8px; border-radius: var(--r); font-size: 12px; }
+.plate-inline { display: inline-block; background: var(--ink); color: #fff; font-weight: 600; letter-spacing: .05em; padding: 2px 8px; border-radius: var(--r); font-size: 12px; white-space: nowrap; }
 
 /* ---------- Randevu kartı: ilerleme + not ---------- */
 .acard { border-left: 3px solid var(--line-2); }
@@ -517,8 +540,6 @@ body.is-auth .page { min-height: 100vh; }
   .table td::before { content: attr(data-label); font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-2); text-align: left; flex: none; }
   .table td.actions-col { justify-content: flex-end; }
   .table td.actions-col::before { display: none; }
-  .sched-row { grid-template-columns: 60px 1fr; }
-  .sched-row .badge, .sched-row .row-actions { grid-column: 2; justify-self: start; }
   .detail-grid { grid-template-columns: 1fr; }
   .hist-row { grid-template-columns: 1fr; gap: 6px; }
   .bar-row.wide { grid-template-columns: 110px 1fr 30px; }

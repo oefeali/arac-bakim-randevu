@@ -11,7 +11,7 @@ the shop's admin approves requests, assigns mechanics and runs the day from a ma
 ![Java 17](https://img.shields.io/badge/Java-17-orange)
 ![Spring Boot 3.5](https://img.shields.io/badge/Spring%20Boot-3.5-6db33f)
 ![Spring Security](https://img.shields.io/badge/Spring%20Security-JWT-6db33f)
-![Tests](https://img.shields.io/badge/tests-170%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/tests-171%20passing-brightgreen)
 ![Coverage](https://img.shields.io/badge/coverage-94%25-brightgreen)
 ![License MIT](https://img.shields.io/badge/license-MIT-blue)
 
@@ -250,7 +250,7 @@ Residual risks (no e-mail verification, in-memory rate limits for a single node,
 ## Tests
 
 ```bash
-./mvnw verify        # 170 tests + coverage report (target/site/jacoco/index.html)
+./mvnw verify        # 171 tests + coverage report (target/site/jacoco/index.html)
 ```
 
 **~94 % line coverage.** Unit tests (booking rules with a fixed `Clock`, state machine, policy, plate normalisation, login/rate limits, upload signatures);

@@ -18,11 +18,14 @@ onaylı randevu son 2 saatte müşteri tarafından iptal edilemez. Yol haritası
   exposed in `GET /api/v1/public/site` and the cancel button explains why it is disabled. Pending requests and admins are not limited.
 - Admin dashboard card **"Sonuç Bekleyenler"**: approved jobs from earlier days that still need *start*, *no-show* or *cancel*.
 - `docs/GEREKSINIM_ANALIZI.md` (user-centred requirements analysis) and a package-based roadmap (v1.2–v1.5).
-- 12 tests (170 total, ~94 % line coverage).
+- 13 tests (171 total, ~94 % line coverage).
 
 ### Changed
 - A request whose day has passed can no longer be approved (`409`); the same day is still allowed.
 - Phone fields accept `+90 (532) 111-22-33` (non-digits are stripped before sending; the server rule is unchanged).
+- **Typeface:** the stylesheet named Inter but never loaded it, so most visitors saw Arial with faked light/medium weights. The UI now
+  ships **Archivo** (OFL, variable 100–900, Turkish glyphs) from `/fonts/` — still no external requests; numbers in stats, tables and
+  schedules use tabular figures; headings balance their line breaks. Dashboard rows stack their status and actions when their card is narrow.
 
 ### Fixed
 - The admin panel counted months-old requests as "pending approval", and a customer saw a past request as *Beklemede* next to
