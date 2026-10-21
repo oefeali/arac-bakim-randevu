@@ -5,7 +5,7 @@
 import {
   $, $$, api, addBtn, confirmDialog, closeModal, dateParts, emptyState, esc, field, go, icon, money, openModal,
   pager, PAGE_SIZE, qs, SERVICE_LABEL, showFieldErrors, statusBadge, STATUS_LABEL, STATUS_ORDER, toast, todayIso, val, viewHead,
-  clearInvalid, countUp, downloadFile, reminderBadge, vehicleReminders,
+  clearInvalid, countUp, downloadFile, ITEM_KIND_LABEL, itemBadge, money2, reminderBadge, spanText, vehicleReminders,
 } from "./core.js";
 import { session, fullName, loadSiteInfo } from "./auth.js";
 import { bookingPreset } from "./booking.js";
@@ -41,7 +41,7 @@ function apptCard(a, i = 0) {
   return `<article class="acard b-${esc(a.status.toLowerCase())}" style="animation-delay:${i * 45}ms">
     <div class="acard-head">
       <div class="acard-date"><div class="date-chip"><div class="d">${p.d}</div><div class="m">${p.m}</div></div>
-        <div><div style="font-weight:800;color:var(--navy)">${esc(a.vehiclePlate || "—")}</div><div class="time">${icon("clock", 13)} ${p.t} · ${esc(p.day)}</div></div></div>
+        <div><div style="font-weight:800;color:var(--navy)">${esc(a.vehiclePlate || "—")}</div><div class="time">${icon("clock", 13)} ${esc(a.endDate ? spanText(a.appointmentDate, a.endDate) : p.t)} · ${esc(p.day)}</div></div></div>
       ${statusBadge(a.status)}
     </div>
     <div class="acard-row">${icon("car", 16)} ${esc(a.vehicleLabel || "—")}</div>
@@ -49,10 +49,15 @@ function apptCard(a, i = 0) {
     <div class="acard-row">${icon("users", 16)} ${a.mechanicName ? "Usta: " + esc(a.mechanicName) : '<span class="muted">Usta onay sonrası atanır</span>'}</div>
     ${a.description ? `<div class="acard-row" style="color:var(--muted)">${icon("receipt", 16)} ${esc(a.description)}</div>` : ""}
     ${a.adminNote ? `<div class="note-box">${icon("note", 15)}<div><strong>Servis notu</strong><br>${esc(a.adminNote)}</div></div>` : ""}
+    ${a.pendingItemCount ? `<div class="note-box">${icon("alert", 15)}<div><strong>Servis ek iş önerdi</strong><br>${a.pendingItemCount} kalem onayınızı bekliyor. Onaylamadığınız iş yapılmaz ve ücrete eklenmez.
+      <br><button class="btn btn-primary btn-sm" style="margin-top:8px" data-act="items" data-id="${a.id}">Ek işi incele</button></div></div>` : ""}
     ${progressHtml(a.status)}
     <div class="acard-foot">
-      <span><span class="muted" style="font-size:12px;display:block">Tahmini ücret</span><span class="price">${money(a.estimatedCost)}</span></span>
+      <span>${a.finalCost != null
+        ? `<span class="muted" style="font-size:12px;display:block">Nihai ücret</span><span class="price">${money(a.finalCost)}</span><span class="muted" style="font-size:12px;display:block">tahmini ${money(a.estimatedCost)}</span>`
+        : `<span class="muted" style="font-size:12px;display:block">Tahmini ücret</span><span class="price">${money(a.estimatedCost)}</span>`}</span>
       <span class="row-actions">
+        ${a.finalCost != null || a.pendingItemCount ? `<button class="btn btn-light btn-sm" data-act="items" data-id="${a.id}" title="Parça ve işçilik kalemleri">${icon("receipt", 14)} Ücret dökümü</button>` : ""}
         ${a.status === "BEKLEMEDE" || a.status === "ONAYLANDI" ? `<button class="btn btn-light btn-sm" data-act="ics" data-id="${a.id}" title="Telefonunuzun veya bilgisayarınızın takvimine ekleyin">${icon("calendar", 14)} Takvime ekle</button>` : ""}
         <button class="btn btn-light btn-sm" data-act="edit" data-id="${a.id}" ${canEdit ? "" : "disabled"} title="${canEdit ? "Tarih/saati değiştir" : "Yalnızca beklemedeki randevu düzenlenebilir"}">${icon("edit", 14)} Düzenle</button>
         <button class="btn btn-light btn-sm danger-text" data-act="cancel" data-id="${a.id}" ${canCancel ? "" : "disabled"} title="${esc(cancelTitle)}">${icon("x", 14)} İptal Et</button>
@@ -148,8 +153,37 @@ function bindApptActions(scope, reload) {
     const id = b.dataset.id;
     if (b.dataset.act === "edit") b.onclick = () => editAppointment(id, reload);
     if (b.dataset.act === "cancel") b.onclick = () => cancelAppointment(id, reload);
+    if (b.dataset.act === "items") b.onclick = () => itemsDialog(id, reload);
     if (b.dataset.act === "ics") b.onclick = () => downloadFile(`/appointments/${id}/calendar.ics`, `randevu-${id}.ics`).catch((e) => toast(e.message, "error"));
   });
+}
+
+/** Ücret dökümü: kalemler, nihai ücret; onay bekleyen ek iş burada onaylanır/reddedilir (karar bir kez verilir). */
+async function itemsDialog(id, reload) {
+  openModal({ title: "Ücret dökümü", icon: "receipt", bodyHtml: `<div id="custItems" aria-live="polite"><p class="muted">Yükleniyor…</p></div>`, cancelText: "Kapat" });
+  const draw = async () => {
+    const box = $("#custItems");
+    if (!box) return;
+    let d;
+    try { d = await api("GET", `/appointments/${id}/items`); } catch (e) { box.innerHTML = `<p class="muted">${esc(e.message)}</p>`; return; }
+    if (!document.contains(box)) return;
+    box.innerHTML = `${d.items.length ? `<ul class="items">${d.items.map((i) => `<li class="item-row ${i.status === "ONAY_BEKLIYOR" ? "is-pending" : ""}">
+        <span class="item-desc">${esc(i.description)} <span class="item-kind">· ${esc(ITEM_KIND_LABEL[i.kind] || i.kind)}</span></span>
+        <span class="item-amt">${money2(i.amount)}</span>${itemBadge(i.status)}
+        ${i.status === "ONAY_BEKLIYOR" ? `<span class="row-actions item-actions"><button class="btn btn-primary btn-sm" data-dec="yes" data-item="${i.id}">Onayla</button>
+          <button class="btn btn-light btn-sm danger-text" data-dec="no" data-item="${i.id}">Reddet</button></span>` : ""}</li>`).join("")}</ul>` : `<p class="muted">Henüz kalem eklenmedi.</p>`}
+      <div class="items-total"><span>Nihai ücret (onaylı kalemler)</span><strong>${money2(d.approvedTotal)}</strong></div>
+      ${Number(d.pendingTotal) > 0 ? `<div class="items-total sub"><span>Onayınızı bekleyen ek iş</span><span>${money2(d.pendingTotal)}</span></div>` : ""}`;
+    $$("[data-dec]", box).forEach((b) => (b.onclick = async () => {
+      const yes = b.dataset.dec === "yes";
+      try {
+        await api("PATCH", `/appointments/${id}/items/${b.dataset.item}/decision`, { approved: yes });
+        toast(yes ? "Ek iş onaylandı; nihai ücrete eklendi" : "Ek iş reddedildi; yapılmayacak");
+        draw(); reload();
+      } catch (e) { toast(e.message, "error"); }
+    }));
+  };
+  draw();
 }
 
 async function cancelAppointment(id, reload) {
@@ -181,7 +215,7 @@ async function editAppointment(id, reload) {
         const date = val("eDate"), sel = $("#eTime");
         if (!date) { sel.innerHTML = '<option value="">Önce tarih seçin</option>'; return; }
         try {
-          const d = await api("GET", `/appointments/slots?date=${date}&vehicleId=${a.vehicleId}`);
+          const d = await api("GET", `/appointments/slots${qs({ date, vehicleId: a.vehicleId, serviceType: val("eType"), appointmentId: id })}`);
           if (!d.open) { sel.innerHTML = '<option value="">Servis bu gün kapalı</option>'; return; }
           sel.innerHTML = d.slots.map((s) => {
             const own = date === origDate && s.time === origTime; // kendi mevcut saati her zaman seçilebilir
@@ -191,6 +225,7 @@ async function editAppointment(id, reload) {
         } catch (e) { sel.innerHTML = `<option value="">${esc(e.message)}</option>`; }
       };
       $("#eDate").addEventListener("change", loadTimes);
+      $("#eType").addEventListener("change", loadTimes); // süre değişti: uygun saatler değişir
       loadTimes();
     },
     onOk: async () => {

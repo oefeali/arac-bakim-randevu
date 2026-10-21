@@ -25,7 +25,7 @@ export const fullName = () => {
 export async function restoreSession() {
   if (!getToken()) return false;
   try { session.user = await api("GET", "/auth/me"); return true; }
-  catch (_) { setToken(null); session.user = null; return false; }
+  catch (e) { if (e.status === 401 || e.status === 403) setToken(null); session.user = null; return false; } // sunucu açılırken/ağ yokken jeton silinmez
 }
 
 export function logout() { setToken(null); session.user = null; }

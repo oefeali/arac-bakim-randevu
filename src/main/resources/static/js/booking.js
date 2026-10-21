@@ -2,7 +2,7 @@
    RANDEVU AL sihirbazı (müşteri): Araç → Servis → Tarih/Saat → Onay
    Saat dilimleri ve doluluk SUNUCUDAN gelir (/appointments/slots); istemci yalnızca gösterir.
    =========================================================== */
-import { $, $$, api, addBtn, emptyState, esc, go, icon, isoDate, SERVICE_LABEL, SERVICES, toast, val } from "./core.js";
+import { $, $$, api, addBtn, emptyState, endText, esc, go, icon, isoDate, qs, SERVICE_LABEL, SERVICES, toast, val } from "./core.js";
 import { vehicleForm } from "./vehicle-ui.js";
 
 /** Başka sayfalardan ("Araçlarım → Randevu Al", hatırlatma kartı) araç ve hizmet ön seçimi için. */
@@ -97,10 +97,11 @@ function stepService() {
 function stepDateTime() {
   if (!st.calMonth) { const t = new Date(); st.calMonth = new Date(t.getFullYear(), t.getMonth(), 1); }
   $("#wizBody").innerHTML = `<div class="wizard-step">
-    <h2>Tarih ve saat seçin</h2><p class="sub">Dolu saatler otomatik olarak devre dışı gösterilir.</p>
+    <h2>Tarih ve saat seçin</h2><p class="sub">${esc(SERVICE_LABEL[st.serviceType] || "Hizmet")} için atölyede ${esc(SERVICES[st.serviceType] ? SERVICES[st.serviceType].time : "1 saat")} ayrılır; öğle arası ve kapanıştan sonrası bir sonraki iş gününe devreder. Bu süreye yer olmayan saatler devre dışıdır.</p>
     <div class="grid-2" style="gap:24px">
       <div class="cal" id="cal"></div>
-      <div><div class="micro" style="margin-bottom:14px" id="slotsTitle">Saat</div><div class="slots" id="slots" aria-live="polite"></div></div>
+      <div><div class="micro" style="margin-bottom:14px" id="slotsTitle">Saat</div><div class="slots" id="slots" aria-live="polite"></div>
+        <p class="form-hint" id="slotEnd" aria-live="polite"></p></div>
     </div>${foot(!!(st.date && st.time))}</div>`;
   drawCalendar(); loadSlots();
   $("#wNext").onclick = () => gotoStep(3);
@@ -134,7 +135,7 @@ async function loadSlots() {
   box.innerHTML = `<div class="muted" style="grid-column:1/-1;padding:16px 0">Yükleniyor…</div>`;
   const wanted = st.date;
   try {
-    const data = await api("GET", `/appointments/slots?date=${wanted}&vehicleId=${st.vehicleId}`);
+    const data = await api("GET", `/appointments/slots${qs({ date: wanted, vehicleId: st.vehicleId, serviceType: st.serviceType })}`);
     if (wanted !== st.date) return; // kullanıcı bu arada başka güne geçti
     st.slots = data;
     drawSlots();
@@ -147,6 +148,10 @@ function drawSlots() {
     <button class="slot ${st.time === s.time ? "sel" : ""}" data-t="${s.time}" ${s.available ? "" : "disabled"} aria-pressed="${st.time === s.time}"
       ${s.available ? "" : `title="${esc(REASON_TEXT[s.reason] || "Uygun değil")}"`}>${s.time}${s.available ? "" : `<small>${s.reason === "DOLU" ? "Dolu" : s.reason === "ARAC_MESGUL" ? "Randevunuz var" : ""}</small>`}</button>`).join("");
   $$(".slot", box).forEach((b) => (b.onclick = () => { st.time = b.dataset.t; drawSlots(); const n = $("#wNext"); if (n) n.disabled = false; }));
+  const sel = data.slots.find((s) => s.time === st.time);
+  st.endsAt = sel ? sel.endsAt : null;
+  const end = $("#slotEnd");
+  if (end) end.textContent = sel && sel.endsAt ? `Tahmini bitiş: ${endText(`${st.date}T${st.time}`, sel.endsAt)}` : "";
 }
 
 /* --- 4. Onay --- */
@@ -159,7 +164,7 @@ function stepConfirm() {
       <div class="sum-row"><span class="k">Araç</span><span class="v">${v ? `${esc(v.brand)} ${esc(v.model)} · ${esc(v.plate)}` : "—"}</span></div>
       <div class="sum-row"><span class="k">Servis Türü</span><span class="v">${esc(SERVICE_LABEL[st.serviceType] || "—")}</span></div>
       <div class="sum-row"><span class="k">Tarih</span><span class="v">${esc(dateTxt)}</span></div>
-      <div class="sum-row"><span class="k">Saat</span><span class="v">${esc(st.time)}</span></div>
+      <div class="sum-row"><span class="k">Saat</span><span class="v">${esc(st.time)}${st.endsAt ? ` <span class="muted" style="font-weight:400">· tahmini bitiş ${esc(endText(`${st.date}T${st.time}`, st.endsAt))}</span>` : ""}</span></div>
       <div class="sum-row"><span class="k">Tahmini ücret</span><span class="v">${esc(SERVICES[st.serviceType] ? SERVICES[st.serviceType].price : "—")}<br><span class="muted" style="font-size:13px;font-weight:400">kesin ücret onayda bildirilir</span></span></div>
     </div>
     <div class="field" style="margin-top:28px"><label for="bkDesc">Açıklama (opsiyonel)</label>

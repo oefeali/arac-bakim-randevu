@@ -9,12 +9,30 @@ export const SERVICE_LABEL = { PERIYODIK_BAKIM: "Periyodik Bakım", ARIZA: "Arı
 /** Hizmet kataloğu: tanıtım sayfası ve randevu sihirbazı aynı bilgiyi gösterir (demo onay ücretleri bu aralıklardadır).
     shortcut: fiyatlar ön yüzde sabit; servis kendi fiyatlarını yönetecekse sunucuya (app.site) taşınmalı. */
 export const SERVICES = {
-  PERIYODIK_BAKIM: { icon: "wrench", desc: "Yağ, filtre ve genel kontrol; üretici bakım aralıklarına uygun.", time: "2–3 saat", price: "2.500–4.500 ₺" },
+  PERIYODIK_BAKIM: { icon: "wrench", desc: "Yağ, filtre ve genel kontrol; üretici bakım aralıklarına uygun.", time: "2 saat", price: "2.500–4.500 ₺" },
   ARIZA: { icon: "alert", desc: "Arıza tespiti; onarım ücreti tespitten sonra onayınıza sunulur.", time: "1 saat (tespit)", price: "Tespit 750 ₺" },
   LASTIK: { icon: "disc", desc: "Lastik değişimi (lastik bedeli dahil), balans ve rot ayarı.", time: "1 saat", price: "1.000–9.000 ₺" },
-  KAPORTA: { icon: "droplet", desc: "Çizik onarımı, boya rötuş ve gövde işlemleri.", time: "1–5 gün", price: "3.000 ₺'den" },
+  KAPORTA: { icon: "droplet", desc: "Çizik onarımı, boya rötuş ve gövde işlemleri.", time: "2 iş günü", price: "3.000 ₺'den" },
   MUAYENE: { icon: "clipboard", desc: "Araç muayenesi öncesi eksiksiz kontrol.", time: "1 saat", price: "1.000–1.500 ₺" },
 };
+/** Hizmete uygun usta uzmanlıkları: sunucudaki ServiceType.specialties ile aynı (yalnızca öneri; atama serbest). */
+export const SPECIALTIES = { PERIYODIK_BAKIM: ["motor", "mekanik"], ARIZA: ["motor", "elektrik", "mekanik"], LASTIK: ["lastik"], KAPORTA: ["kaporta", "boya"], MUAYENE: ["mekanik", "motor"] };
+export const matchesSpecialty = (type, spec) => !!spec && (SPECIALTIES[type] || []).some((k) => String(spec).toLocaleLowerCase("tr").includes(k));
+export const ITEM_KIND_LABEL = { PARCA: "Parça", ISCILIK: "İşçilik" };
+export const ITEM_STATUS = { ONAYLANDI: ["Onaylı", "st-tamamlandi"], ONAY_BEKLIYOR: ["Onayınız bekleniyor", "st-beklemede"], REDDEDILDI: ["Reddedildi", "st-iptal"] };
+export const itemBadge = (st, adminView = false) => { const [l, c] = ITEM_STATUS[st] || [st, ""]; return `<span class="badge ${c}">${esc(adminView && st === "ONAY_BEKLIYOR" ? "Müşteri onayı bekliyor" : l)}</span>`; };
+/** Kalem tutarı: kuruşlu gösterim (toplamlar dahil). */
+export const money2 = (v) => (v == null ? "—" : new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY", minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v));
+/** Saat aralığı metni: "09:00–11:00" ya da çok günlük işte "Sal 09:00 → Çar 18:00". */
+const hhmm = (iso) => iso.slice(11, 16);
+const shortDay = (iso) => new Date(iso).toLocaleDateString("tr-TR", { weekday: "short", day: "numeric", month: "short" });
+export function spanText(startIso, endIso) {
+  if (!endIso) return hhmm(startIso);
+  if (startIso.slice(0, 10) === endIso.slice(0, 10)) return `${hhmm(startIso)}–${hhmm(endIso)}`;
+  return `${shortDay(startIso)} ${hhmm(startIso)} → ${shortDay(endIso)} ${hhmm(endIso)}`;
+}
+/** Bitiş: aynı gündeyse yalnızca saat, değilse gün + saat. */
+export const endText = (startIso, endIso) => (startIso.slice(0, 10) === endIso.slice(0, 10) ? hhmm(endIso) : `${shortDay(endIso)} ${hhmm(endIso)}`);
 export const STATUS_LABEL = { BEKLEMEDE: "Beklemede", ONAYLANDI: "Onaylandı", DEVAM_EDIYOR: "Devam Ediyor", TAMAMLANDI: "Tamamlandı", IPTAL: "İptal", GELMEDI: "Gelmedi" };
 export const STATUS_ORDER = ["BEKLEMEDE", "ONAYLANDI", "DEVAM_EDIYOR", "TAMAMLANDI", "IPTAL", "GELMEDI"];
 /** Sunucudaki durum makinesinin aynası (yalnızca buton göstermek için; asıl kural sunucudadır). */
@@ -134,8 +152,13 @@ export async function api(method, path, body, opts = {}) {
   const init = { method, headers };
   if (body !== undefined) { headers["Content-Type"] = "application/json"; init.body = JSON.stringify(body); }
   let res;
-  try { res = await fetch(API + path, init); }
-  catch (_) { const e = new Error("Sunucuya ulaşılamadı. Bağlantınızı kontrol edin."); e.status = 0; throw e; }
+  for (let attempt = 0; ; attempt++) {
+    try { res = await fetch(API + path, init); }
+    catch (_) { const e = new Error("Sunucuya ulaşılamadı. Bağlantınızı kontrol edin."); e.status = 0; throw e; }
+    if (res.status !== 503 || attempt >= 3) break;
+    // sunucu açılıyor (StartupGateFilter): istek işlenmedi, Retry-After kadar bekleyip güvenle yeniden denenir
+    await new Promise((r) => setTimeout(r, Math.min(Number(res.headers.get("Retry-After")) || 2, 5) * 1000));
+  }
   let data = null;
   if (res.status !== 204) { try { data = await res.json(); } catch (_) { /* gövde yok */ } }
   if (!res.ok) {

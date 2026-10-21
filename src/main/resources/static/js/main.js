@@ -11,11 +11,13 @@ import { loadBooking } from "./booking.js";
 import { loadCustomerHome, loadMyAppointments, loadMyVehicles } from "./customer.js";
 import { loadAdminAppointments, loadAdminDashboard, loadServicePreview } from "./admin.js";
 import { loadCustomers, loadMechanics, loadUsers, loadVehicles } from "./admin-data.js";
+import { loadWeekCalendar } from "./admin-calendar.js";
 
 /** Görünüm tablosu: hangi rol hangi sayfayı, hangi başlıkla görür. */
 const VIEWS = {
   dashboard: { ADMIN: ["Panel", loadAdminDashboard], CUSTOMER: ["Ana Sayfa", loadCustomerHome] },
   appointments: { ADMIN: ["Randevular", loadAdminAppointments], CUSTOMER: ["Randevularım", loadMyAppointments] },
+  takvim: { ADMIN: ["Takvim", loadWeekCalendar] },
   vehicles: { ADMIN: ["Araçlar", loadVehicles], CUSTOMER: ["Araçlarım", loadMyVehicles] },
   customers: { ADMIN: ["Müşteriler", loadCustomers] },
   mechanics: { ADMIN: ["Ustalar", loadMechanics] },
@@ -25,7 +27,7 @@ const VIEWS = {
   profile: { ADMIN: ["Profil", loadProfile], CUSTOMER: ["Profil", loadProfile] },
   gizlilik: { ADMIN: ["Gizlilik / KVKK", () => renderPrivacy($("#content"))], CUSTOMER: ["Gizlilik / KVKK", () => renderPrivacy($("#content"))] },
 };
-const NAV = { ADMIN: ["dashboard", "appointments", "customers", "vehicles", "mechanics", "users"], CUSTOMER: ["dashboard", "appointments", "vehicles"] };
+const NAV = { ADMIN: ["dashboard", "appointments", "takvim", "customers", "vehicles", "mechanics", "users"], CUSTOMER: ["dashboard", "appointments", "vehicles"] };
 
 let current = "dashboard";
 let pendingCount = 0;

@@ -4,8 +4,8 @@
    =========================================================== */
 import {
   $, $$, api, clearInvalid, closeModal, comboHtml, confirmDialog, countUp, dateParts, emptyState, esc, field, go, icon, isoDate, isPast,
-  money, numOrNull, openModal, pager, qs, searchBox, SERVICE_LABEL, showFieldErrors, statusBadge, STATUS_FLOW, STATUS_LABEL, STATUS_ORDER,
-  todayIso, toast, val, viewHead, wireCombo, wireSearch,
+  endText, ITEM_KIND_LABEL, itemBadge, matchesSpecialty, money, money2, numOrNull, openModal, pager, qs, searchBox, SERVICE_LABEL, showFieldErrors,
+  spanText, statusBadge, STATUS_FLOW, STATUS_LABEL, STATUS_ORDER, todayIso, toast, val, viewHead, wireCombo, wireSearch,
 } from "./core.js";
 
 const PAGE = 12;
@@ -17,14 +17,32 @@ async function loadMechanics() {
   mechanicsCache = page.content;
   return mechanicsCache;
 }
-/** <select> seçenekleri: müsait olmayan usta yalnızca zaten atanmışsa seçilebilir. */
-function mechanicOptions(currentId, emptyLabel = "— Atama yok —") {
-  const opts = mechanicsCache.map((m) => {
+/**
+ * <select> seçenekleri: müsait olmayan usta yalnızca zaten atanmışsa seçilebilir. Hizmet verilirse uzmanlığı uyan
+ * ustalar önce ve "önerilen" etiketiyle gelir (öneri; atama serbest, sunucu uzmanlık zorlamaz).
+ */
+function mechanicOptions(currentId, emptyLabel = "— Atama yok —", serviceType = null) {
+  const fit = (m) => !!serviceType && matchesSpecialty(serviceType, m.specialization);
+  const list = [...mechanicsCache].sort((x, y) => Number(fit(y)) - Number(fit(x))); // kararlı sıralama: ad sırası korunur
+  const opts = list.map((m) => {
     const current = m.id === currentId;
     const ok = m.available || current;
-    return `<option value="${m.id}" ${current ? "selected" : ""} ${ok ? "" : "disabled"}>${esc(m.firstName)} ${esc(m.lastName)} · ${esc(m.specialization || "Genel")}${m.available ? "" : " (meşgul)"}</option>`;
+    return `<option value="${m.id}" ${current ? "selected" : ""} ${ok ? "" : "disabled"}>${esc(m.firstName)} ${esc(m.lastName)} · ${esc(m.specialization || "Genel")}${fit(m) ? " · önerilen" : ""}${m.available ? "" : " (meşgul)"}</option>`;
   });
   return `<option value="">${esc(emptyLabel)}</option>${opts.join("")}`;
+}
+const mechHint = (id) => `<p class="form-hint" id="${id}Hint" aria-live="polite"></p>`;
+/** Seçilen ustanın uzmanlığı hizmete uymuyorsa uyarı (engellemez). */
+function wireMechHint(selectId, serviceType) {
+  const sel = document.getElementById(selectId), hint = document.getElementById(selectId + "Hint");
+  if (!sel || !hint) return;
+  const upd = () => {
+    const m = mechanicsCache.find((x) => String(x.id) === sel.value);
+    const off = m && serviceType && !matchesSpecialty(serviceType, m.specialization);
+    hint.className = off ? "form-hint warn-text" : "form-hint";
+    hint.textContent = off ? `${m.firstName} ${m.lastName} (${m.specialization || "Genel"}) bu hizmet için önerilmez; uygun ustalar listenin başında.` : "";
+  };
+  sel.addEventListener("change", upd); upd();
 }
 
 /* ---------- ortak: durum değiştirme diyalogları ---------- */
@@ -40,10 +58,11 @@ export async function approveDialog(a, onDone) {
     title: "Randevuyu Onayla", icon: "checkcircle",
     bodyHtml: `
       <p class="muted" style="margin-top:0">${esc(a.customerName)} · ${esc(a.vehiclePlate)} · ${esc(SERVICE_LABEL[a.serviceType])} · ${esc(dateParts(a.appointmentDate).full)} ${esc(dateParts(a.appointmentDate).t)}</p>
-      ${field("apMech", "Usta", `<select class="select" id="apMech">${mechanicOptions(a.mechanicId)}</select>`, { name: "mechanicId" })}
+      ${field("apMech", "Usta", `<select class="select" id="apMech">${mechanicOptions(a.mechanicId, undefined, a.serviceType)}</select>${mechHint("apMech")}`, { name: "mechanicId" })}
       ${field("apCost", "Tahmini Ücret (₺)", `<input class="input" id="apCost" type="number" min="0" step="0.01" value="${a.estimatedCost != null ? a.estimatedCost : ""}">`, { name: "estimatedCost" })}
       ${field("apNote", "Müşteriye Not (opsiyonel)", `<textarea class="input" id="apNote" maxlength="500" placeholder="Örn. Parça sipariş edildi, 2 gün sürebilir.">${esc(a.adminNote || "")}</textarea>`, { name: "adminNote" })}`,
     okText: "Onayla",
+    onMount: () => wireMechHint("apMech", a.serviceType),
     onOk: async () => {
       clearInvalid();
       const body = { status: "ONAYLANDI" };
@@ -56,11 +75,13 @@ export async function approveDialog(a, onDone) {
   });
 }
 
-/** Tamamla: nihai ücret + not. */
+/** Tamamla: ücret + not. Kalem varsa nihai ücret onaylı kalemlerin toplamıdır (sunucu hesaplar). */
 async function completeDialog(a, onDone) {
+  const items = a.finalCost != null || a.pendingItemCount
+    ? `<div class="note-box plain">${icon("receipt", 15)}<div><strong>Nihai ücret (onaylı kalemler): ${money2(a.finalCost || 0)}</strong>${a.pendingItemCount ? `<br><span class="warn-text">${a.pendingItemCount} ek iş müşteri onayı bekliyor; yanıtlanmadan iş tamamlanamaz.</span>` : ""}</div></div>` : "";
   openModal({
     title: "İşi Tamamla", icon: "checkcircle", size: "sm",
-    bodyHtml: `${field("cpCost", "Nihai Ücret (₺)", `<input class="input" id="cpCost" type="number" min="0" step="0.01" value="${a.estimatedCost != null ? a.estimatedCost : ""}">`, { name: "estimatedCost" })}
+    bodyHtml: `${items}${field("cpCost", items ? "Tahmini Ücret (₺)" : "Nihai Ücret (₺)", `<input class="input" id="cpCost" type="number" min="0" step="0.01" value="${a.estimatedCost != null ? a.estimatedCost : ""}">`, { name: "estimatedCost" })}
       ${field("cpNote", "Müşteriye Not (opsiyonel)", `<textarea class="input" id="cpNote" maxlength="500">${esc(a.adminNote || "")}</textarea>`, { name: "adminNote" })}`,
     okText: "Tamamla",
     onOk: async () => {
@@ -108,22 +129,25 @@ export async function manageDialog(a, onDone) {
   const info = `<div class="detail-grid">
       <div><span class="k">Müşteri</span><span class="v">${esc(a.customerName)}<br><a href="tel:${esc(a.customerPhone)}" class="muted">${esc(a.customerPhone || "")}</a></span></div>
       <div><span class="k">Araç</span><span class="v">${esc(a.vehiclePlate)}<br><span class="muted">${esc(a.vehicleLabel || "")}</span></span></div>
-      <div><span class="k">Tarih</span><span class="v">${esc(p.full)} · ${esc(p.t)}</span></div>
+      <div><span class="k">Tarih</span><span class="v">${esc(a.endDate && a.endDate.slice(0, 10) !== a.appointmentDate.slice(0, 10)
+        ? spanText(a.appointmentDate, a.endDate) : `${p.full} · ${a.endDate ? spanText(a.appointmentDate, a.endDate) : p.t}`)}</span></div>
       <div><span class="k">Hizmet</span><span class="v">${esc(SERVICE_LABEL[a.serviceType] || a.serviceType)}</span></div>
       <div><span class="k">Durum</span><span class="v">${statusBadge(a.status)}</span></div>
       <div><span class="k">Oluşturulma</span><span class="v">${a.createdAt ? esc(new Date(a.createdAt).toLocaleString("tr-TR")) : "—"}</span></div>
     </div>
     ${a.description ? `<div class="note-box plain">${icon("receipt", 15)}<div><strong>Müşteri açıklaması</strong><br>${esc(a.description)}</div></div>` : ""}`;
   const form = terminal
-    ? `<div class="detail-grid" style="margin-top:14px"><div><span class="k">Usta</span><span class="v">${esc(a.mechanicName || "—")}</span></div><div><span class="k">Ücret</span><span class="v">${money(a.estimatedCost)}</span></div></div>
+    ? `<div class="detail-grid" style="margin-top:14px"><div><span class="k">Usta</span><span class="v">${esc(a.mechanicName || "—")}</span></div><div><span class="k">Tahmini ücret</span><span class="v">${money(a.estimatedCost)}</span></div></div>
        ${a.adminNote ? `<div class="note-box">${icon("note", 15)}<div><strong>Müşteriye not</strong><br>${esc(a.adminNote)}</div></div>` : ""}`
     : `<hr class="sep">
-       ${field("mgMech", "Usta", `<select class="select" id="mgMech">${mechanicOptions(a.mechanicId)}</select>`, { name: "mechanicId" })}
+       ${field("mgMech", "Usta", `<select class="select" id="mgMech">${mechanicOptions(a.mechanicId, undefined, a.serviceType)}</select>${mechHint("mgMech")}`, { name: "mechanicId" })}
        ${field("mgCost", "Tahmini Ücret (₺)", `<input class="input" id="mgCost" type="number" min="0" step="0.01" value="${a.estimatedCost != null ? a.estimatedCost : ""}">`, { name: "estimatedCost" })}
        ${field("mgNote", "Müşteriye Görünen Not", `<textarea class="input" id="mgNote" maxlength="500">${esc(a.adminNote || "")}</textarea>`, { name: "adminNote" })}`;
+  const items = `<hr class="sep"><h4 class="items-title">İş kalemleri</h4><div id="itemsBox" aria-live="polite"><p class="muted">Yükleniyor…</p></div>`;
   openModal({
     title: `Randevu #${a.id}`, icon: "clipboard", size: "lg",
-    bodyHtml: info + form, okText: "Kaydet",
+    bodyHtml: info + form + items, okText: "Kaydet",
+    onMount: () => { wireMechHint("mgMech", a.serviceType); loadItems(a, terminal, onDone); },
     onOk: terminal ? undefined : async () => {
       clearInvalid();
       const body = { mechanicId: numOrNull(val("mgMech")), estimatedCost: numOrNull(val("mgCost")), adminNote: val("mgNote") || null };
@@ -132,6 +156,45 @@ export async function manageDialog(a, onDone) {
     },
   });
   if (terminal) { const c = $("#mCancel"); if (c) c.textContent = "Kapat"; }
+}
+
+/* ---------- İş kalemleri (yönetici): liste, toplam, ekle/sil ---------- */
+async function loadItems(a, terminal, onDone) {
+  const box = $("#itemsBox");
+  if (!box) return;
+  let data;
+  try { data = await api("GET", `/appointments/${a.id}/items`); } catch (e) { box.innerHTML = `<p class="muted">${esc(e.message)}</p>`; return; }
+  if (!document.contains(box)) return;
+  const rows = data.items.map((i) => `<li class="item-row">
+      <span class="item-desc">${esc(i.description)} <span class="item-kind">· ${esc(ITEM_KIND_LABEL[i.kind] || i.kind)}</span></span>
+      <span class="item-amt">${money2(i.amount)}</span>${itemBadge(i.status, true)}
+      ${terminal ? "" : `<button class="icon-btn danger" type="button" data-item-del="${i.id}" aria-label="Kalemi sil: ${esc(i.description)}" title="Kalemi sil">${icon("trash", 15)}</button>`}</li>`).join("");
+  box.innerHTML = `${data.items.length ? `<ul class="items">${rows}</ul>
+      <div class="items-total"><span>Nihai ücret (onaylı kalemler)</span><strong>${money2(data.approvedTotal)}</strong></div>
+      ${Number(data.pendingTotal) > 0 ? `<div class="items-total sub"><span>Müşteri onayı bekleyen ek iş</span><span>${money2(data.pendingTotal)}</span></div>` : ""}`
+      : `<p class="muted" style="margin:0">Henüz kalem yok. Parça ve işçiliği ekleyin; müşteri kalemleri ve nihai ücreti kendi ekranında görür.</p>`}
+    ${terminal ? "" : `<div class="item-form">
+      ${field("itKind", "Tür", `<select class="select" id="itKind"><option value="ISCILIK">İşçilik</option><option value="PARCA">Parça</option></select>`, { name: "kind" })}
+      ${field("itDesc", "Açıklama", `<input class="input" id="itDesc" maxlength="200" placeholder="Örn. Ön fren balatası">`, { name: "description" })}
+      ${field("itAmt", "Tutar (₺)", `<input class="input" id="itAmt" type="number" min="0.01" step="0.01" inputmode="decimal">`, { name: "amount" })}
+      <label class="checkrow item-extra"><input type="checkbox" id="itExtra"> Ek iş: müşteri onayı gereksin</label>
+      <button class="btn btn-light" type="button" id="itAdd">${icon("plus", 15)} Kalem ekle</button></div>`}`;
+  const changed = () => { loadItems(a, terminal, onDone); onDone(); };
+  $$("[data-item-del]", box).forEach((b) => (b.onclick = async () => {
+    try { await api("DELETE", `/appointments/${a.id}/items/${b.dataset.itemDel}`); toast("Kalem silindi"); changed(); }
+    catch (e) { toast(e.message, "error"); }
+  }));
+  const add = $("#itAdd");
+  if (!add) return;
+  const submit = async () => {
+    clearInvalid();
+    const body = { kind: val("itKind"), description: val("itDesc"), amount: numOrNull(val("itAmt")), requiresApproval: $("#itExtra").checked };
+    try { await api("POST", `/appointments/${a.id}/items`, body); toast(body.requiresApproval ? "Ek iş müşterinin onayına sunuldu" : "Kalem eklendi"); changed(); }
+    catch (e) { if (!showFieldErrors(e)) toast(e.message, "error"); }
+  };
+  add.onclick = submit;
+  // Enter kalemi ekler (pencerenin "Kaydet"ini tetiklemez)
+  ["itDesc", "itAmt"].forEach((id) => $("#" + id).addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); submit(); } }));
 }
 
 /* ===========================================================
@@ -343,7 +406,7 @@ function tableRow(a) {
     <td data-label="Hizmet"><span class="tag">${esc(SERVICE_LABEL[a.serviceType] || a.serviceType)}</span>${a.description ? `<div class="muted cell-sub clamp" title="${esc(a.description)}">${esc(a.description)}</div>` : ""}</td>
     <td data-label="Usta">${a.mechanicName ? esc(a.mechanicName) : `<span class="${needsMech ? "warn-text" : "muted"}">${needsMech ? "Atanmadı!" : "—"}</span>`}</td>
     <td data-label="Durum">${statusBadge(a.status)}</td>
-    <td class="num" data-label="Ücret">${money(a.estimatedCost)}</td>
+    <td class="num" data-label="Ücret">${a.finalCost != null ? `${money(a.finalCost)}<span class="cell-sub muted">nihai · tahmini ${money(a.estimatedCost)}</span>` : money(a.estimatedCost)}${a.pendingItemCount ? `<span class="cell-sub warn-text">${a.pendingItemCount} ek iş onay bekliyor</span>` : ""}</td>
     <td class="actions-col"><span class="row-actions">
       ${primary ? `<button class="btn btn-primary btn-sm" data-act="adv" data-to="${primary}" data-id="${a.id}">${pLabel}</button>` : ""}${noShowBtn(a)}
       ${flow.includes("IPTAL") ? `<button class="btn btn-light btn-sm danger-text" data-act="adv" data-to="IPTAL" data-id="${a.id}" title="İptal et">${icon("x", 14)}</button>` : ""}
@@ -388,7 +451,7 @@ async function createAppointmentDialog(onDone) {
       </div>
       <div class="grid-2">
         ${field("nType", "Servis Türü", `<select class="select" id="nType">${svcOpts}</select>`, { req: true, name: "serviceType" })}
-        ${field("nMech", "Usta (opsiyonel)", `<select class="select" id="nMech">${mechanicOptions(null)}</select>`, { name: "mechanicId" })}
+        ${field("nMech", "Usta (opsiyonel)", `<select class="select" id="nMech">${mechanicOptions(null, undefined, "PERIYODIK_BAKIM")}</select>${mechHint("nMech")}`, { name: "mechanicId" })}
       </div>
       ${field("nCost", "Tahmini Ücret (₺)", `<input class="input" type="number" min="0" step="0.01" id="nCost">`, { name: "estimatedCost" })}
       ${field("nDesc", "Açıklama", `<textarea class="input" id="nDesc" maxlength="500"></textarea>`, { name: "description" })}`,
@@ -398,13 +461,22 @@ async function createAppointmentDialog(onDone) {
         const date = val("nDate"), vid = val("nVeh"), sel = $("#nTime");
         if (!date || !vid) { sel.innerHTML = '<option value="">Önce araç ve tarih seçin</option>'; return; }
         try {
-          const d = await api("GET", `/appointments/slots?date=${date}&vehicleId=${vid}`);
+          const d = await api("GET", `/appointments/slots${qs({ date, vehicleId: vid, serviceType: val("nType") })}`);
           if (!d.open) { sel.innerHTML = '<option value="">Servis bu gün kapalı</option>'; return; }
-          sel.innerHTML = '<option value="">Saat seçin…</option>' + d.slots.map((s) => `<option value="${s.time}" ${s.available ? "" : "disabled"}>${s.time}${s.available ? "" : s.reason === "DOLU" ? " (dolu)" : s.reason === "ARAC_MESGUL" ? " (araçta randevu var)" : " (uygun değil)"}</option>`).join("");
+          sel.innerHTML = '<option value="">Saat seçin…</option>' + d.slots.map((s) => `<option value="${s.time}" ${s.available ? "" : "disabled"}>${s.time}${s.available ? ` → ${esc(endText(`${date}T${s.time}`, s.endsAt))}` : s.reason === "DOLU" ? " (dolu)" : s.reason === "ARAC_MESGUL" ? " (araçta randevu var)" : " (uygun değil)"}</option>`).join("");
         } catch (e) { sel.innerHTML = `<option value="">${esc(e.message)}</option>`; }
       };
       wireCombo("nVeh", searchVehicles, { onChange: loadTimes });
       $("#nDate").addEventListener("change", loadTimes);
+      const onType = () => {
+        const keep = val("nMech");
+        $("#nMech").innerHTML = mechanicOptions(null, undefined, val("nType"));
+        $("#nMech").value = keep;
+        wireMechHint("nMech", val("nType"));
+        loadTimes(); // süre değişti: dolu saatler değişir
+      };
+      $("#nType").addEventListener("change", onType);
+      wireMechHint("nMech", val("nType"));
     },
     onOk: async () => {
       clearInvalid();
