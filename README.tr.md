@@ -11,7 +11,7 @@ servis yöneticisi talepleri onaylar, usta atar ve günü bir yönetim panelinde
 ![Java 17](https://img.shields.io/badge/Java-17-orange)
 ![Spring Boot 3.5](https://img.shields.io/badge/Spring%20Boot-3.5-6db33f)
 ![Spring Security](https://img.shields.io/badge/Spring%20Security-JWT-6db33f)
-![Testler](https://img.shields.io/badge/test-172%20ge%C3%A7iyor-brightgreen)
+![Testler](https://img.shields.io/badge/test-200%20ge%C3%A7iyor-brightgreen)
 ![Kapsam](https://img.shields.io/badge/kapsam-94%25-brightgreen)
 ![Lisans MIT](https://img.shields.io/badge/lisans-MIT-blue)
 
@@ -93,6 +93,12 @@ Kendiniz çalıştırabilir ya da kendi kopyanızı yayınlayabilirsiniz (Render
 - Kendi araçlarını yönetme (fotoğraf yükleme) ve her aracın servis geçmişi
 - **Adım adım randevu sihirbazı:** araç → hizmet → tarih/saat → onay. Saat doluluğu **sunucudan** gelir; dolu / geçmiş saatler seçilemez
 - *Beklemede* iken randevu düzenleme, iptal; ilerleme çubuğu, atanan usta ve **servis notu**
+- **Muayene / bakım hatırlatıcısı:** araç başına opsiyonel sonraki muayene tarihi, sonraki bakım tarihi ve km'si; araç kartında
+  "12 gün içinde" / "gecikti" rozetleri, ana sayfada tek dokunuşla randevuya götüren kart (30 gün ya da 1.000 km kala)
+- Bekleyen ve onaylı randevu için **takvime ekle (`.ics`)** — `Europe/Istanbul` yerel saati, telefonda 2 saat önce hatırlatma
+- **E-posta bildirimleri:** randevu onaylandı, 24 saat kala hatırlatma, "aracınız hazır". SMTP yoksa (`MAIL_HOST` boş) hiçbir şey
+  gönderilmez, ileti yalnızca loglanır; demo misafirlerine asla e-posta gitmez
+- **Parolamı unuttum:** e-postayla tek kullanımlık, 30 dakikalık bağlantı (hesap olsun olmasın aynı yanıt, hız sınırlı)
 
 **Yönetici paneli**
 - Panel: bugün / onay bekleyen / 7 günlük iş / aylık tamamlanan tutar, durum dağılımı, **usta iş yükü** (hepsi sunucuda hesaplanır)
@@ -100,6 +106,8 @@ Kendiniz çalıştırabilir ya da kendi kopyanızı yayınlayabilirsiniz (Render
 - **Randevu yönetimi tablosu:** durum / dönem / usta filtresi, plaka-müşteri-telefon araması; satır içi *Onayla → Başlat → Tamamla → İptal*;
   onaylarken usta + ücret + müşteri notu tek adımda
 - Müşteri adına randevu (telefonla gelen talepler); müşteri, araç, usta yönetimi (sunucu taraflı arama, sayfalama); hesapları etkinleştir / devre dışı bırak
+- Parolasını unutan müşteriye **geçici parola**: bir kez gösterilir, özeti saklanır, kullanıcı ilk girişte değiştirmek zorundadır
+- Panelde **muayenesi veya bakımı** 30 gün içinde dolan ya da geciken araçlar (aramak için telefonlarıyla)
 
 **Herkese açık demo modu** (varsayılan kapalı, `demo` profilinde açık)
 - Tek tıkla **misafir girişi:** her ziyaretçi için örnek verili, yalıtılmış, *yalnızca müşteri* yetkili yeni bir hesap — asla yönetici değil
@@ -206,6 +214,9 @@ Yapılandırma, ters vekil ayarı (`TRUSTED_PROXIES`), yedekleme, yükseltme ve 
 | Randevu silme | ❌ | ❌ | ✅ *(Beklemede / İptal)* |
 | Araç ekle / düzenle / sil | ✅ *(kendi; geçmişi olan silinemez)* | ✅ *(en fazla 4; hazır görseller)* | ✅ *(aktif randevusu olan silinemez)* |
 | Fotoğraf yükleme · parola değiştirme · hesap silme | ✅ | ❌ `403` | — |
+| Randevuyu `.ics` olarak indirme | ✅ *(kendi; bekleyen / onaylı)* | ✅ | ✅ |
+| Parola sıfırlama e-postası | ✅ | ❌ *(bağlantı üretilmez)* | ✅ |
+| Geçici parola verme | ❌ `403` | ❌ `403` | ✅ *(misafire ve kendine değil)* |
 | Müşteriler, ustalar, kullanıcılar, istatistikler | ❌ `403` | ❌ `403` | ✅ |
 
 ## API
@@ -215,14 +226,14 @@ Etkileşimli dokümantasyon: **`/swagger-ui.html`** (önce `POST /api/v1/auth/lo
 
 | Alan | Uç noktalar | Erişim |
 |---|---|---|
-| Kimlik | `POST /auth/register` · `POST /auth/login` · `POST /auth/guest` *(yalnızca demo, aksi halde `404`)* | herkes |
+| Kimlik | `POST /auth/register` · `POST /auth/login` · `POST /auth/guest` *(yalnızca demo, aksi halde `404`)* · `POST /auth/password/forgot` *(her zaman `202`)* · `POST /auth/password/reset` | herkes |
 | Hesabım | `GET·PUT·DELETE /auth/me` · `POST /auth/password` | giriş yapmış |
-| Randevu | `GET·POST /appointments` · `GET·PUT /appointments/{id}` · `PATCH /{id}/status` · `GET /slots?date=&vehicleId=` | müşteri (kendi) / yönetici |
+| Randevu | `GET·POST /appointments` · `GET·PUT /appointments/{id}` · `PATCH /{id}/status` · `GET /slots?date=&vehicleId=` · `GET /{id}/calendar.ics` | müşteri (kendi) / yönetici |
 | Randevu (yönetici) | `PATCH /appointments/{id}/manage` · `DELETE /appointments/{id}` | yönetici |
 | Araç | `GET·POST /vehicles?q=` · `GET·PUT·DELETE /vehicles/{id}` · `GET /vehicles/{id}/appointments` | müşteri (kendi) / yönetici |
 | Görsel | `POST /uploads` | giriş yapmış |
 | Müşteri · Usta | `/customers/**` · `/mechanics/**` (`?q=`, sayfalama) | yönetici |
-| Yönetim | `GET /admin/stats` · `GET /admin/users` · `PATCH /admin/users/{id}/enabled` | yönetici |
+| Yönetim | `GET /admin/stats` · `GET /admin/users` · `PATCH /admin/users/{id}/enabled` · `POST /admin/users/{id}/temporary-password` | yönetici |
 | Herkese açık | `GET /public/site` · `GET /actuator/health` | herkes |
 
 Hatalar tek biçimdedir: `{ timestamp, status, error, message, path, validationErrors? }` — `400` doğrulama · `401` oturum yok · `403` yetki yok ·
@@ -253,7 +264,7 @@ Kalan riskler (e-posta doğrulaması yok, tek sunucu için bellek içi hız sın
 ## Testler
 
 ```bash
-./mvnw verify        # 172 test + kapsam raporu (target/site/jacoco/index.html)
+./mvnw verify        # 200 test + kapsam raporu (target/site/jacoco/index.html)
 ```
 
 **~%94 satır kapsamı.** Birim testleri (sabit `Clock` ile randevu kuralları, durum makinesi, politika, plaka normalizasyonu, giriş/hız sınırları, yükleme imzaları);

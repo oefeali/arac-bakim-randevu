@@ -15,6 +15,7 @@ including its one typeface (below).
 | springdoc-openapi, Swagger UI | Apache-2.0 |
 | Nimbus JOSE + JWT | Apache-2.0 |
 | H2 Database | MPL-2.0 / EPL-1.0 |
+| Jakarta Mail API, Eclipse Angus Mail (e-posta) | EPL-2.0 / GPL-2.0 with Classpath Exception |
 | MySQL Connector/J | GPL-2.0 **with the Universal FOSS Exception** |
 | Lombok | MIT |
 | JUnit, Mockito, AssertJ, Spring Test | EPL-2.0 / MIT / Apache-2.0 |

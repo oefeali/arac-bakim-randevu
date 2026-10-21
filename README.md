@@ -11,7 +11,7 @@ the shop's admin approves requests, assigns mechanics and runs the day from a ma
 ![Java 17](https://img.shields.io/badge/Java-17-orange)
 ![Spring Boot 3.5](https://img.shields.io/badge/Spring%20Boot-3.5-6db33f)
 ![Spring Security](https://img.shields.io/badge/Spring%20Security-JWT-6db33f)
-![Tests](https://img.shields.io/badge/tests-172%20passing-brightgreen)
+![Tests](https://img.shields.io/badge/tests-200%20passing-brightgreen)
 ![Coverage](https://img.shields.io/badge/coverage-94%25-brightgreen)
 ![License MIT](https://img.shields.io/badge/license-MIT-blue)
 
@@ -94,6 +94,12 @@ Run it yourself or deploy your own copy (Render blueprint included): [docs/DEPLO
 - Manage their own vehicles (photo upload) and see each vehicle's service history
 - **Step-by-step booking wizard** — vehicle → service → date & time → confirm. Slot availability comes **from the server**; full / past slots can't be picked
 - Edit an appointment while it is *pending*, cancel it, and follow a progress bar, the assigned mechanic and the shop's service note
+- **Inspection / service reminders:** optional next-inspection date, next-service date and km per vehicle; "due in 12 days" / "overdue"
+  badges on the vehicle card and a home-page card with a one-tap booking shortcut (30 days or 1,000 km ahead)
+- **Add to calendar (`.ics`)** for pending and approved bookings — local time in `Europe/Istanbul`, a 2-hour alarm on the phone
+- **E-mail notifications:** booking approved, reminder 24 hours before, "your car is ready". Without SMTP (`MAIL_HOST` empty) nothing is
+  sent, the message is only logged; demo guests are never mailed
+- **Forgot password:** single-use, 30-minute link by e-mail (same answer whether the account exists or not, rate-limited)
 
 **Admin panel**
 - Dashboard: today / pending / next 7 days / completed total this month, status distribution, **mechanic workload** (all computed on the server),
@@ -101,6 +107,8 @@ Run it yourself or deploy your own copy (Render blueprint included): [docs/DEPLO
 - **Management table:** filter by status / period / mechanic, search by plate, customer or phone; inline *Approve → Start → Complete → Cancel*;
   approve with mechanic + price + customer note in one step
 - Book on behalf of a customer (phone calls), manage customers, vehicles and mechanics (server-side search, pagination), enable / disable accounts
+- **Temporary password** for a customer who forgot theirs: shown once, stored hashed, the user must change it at first sign-in
+- Dashboard list of vehicles whose **inspection or service is due** within 30 days or overdue, with phone numbers to call
 
 **Public demo mode** (off by default, on in the `demo` profile)
 - One-click **guest login**: a fresh, isolated, *customer-only* account with sample data per visitor — never admin
@@ -208,6 +216,9 @@ See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for configuration, reverse-proxy se
 | Delete an appointment | ❌ | ❌ | ✅ *(pending / cancelled)* |
 | Vehicles: add / edit / delete | ✅ *(own; can't delete if it has history)* | ✅ *(max 4; preset pictures)* | ✅ *(can't delete with active appointments)* |
 | Upload photos · change password · delete account | ✅ | ❌ `403` | — |
+| Download an appointment as `.ics` | ✅ *(own; pending / approved)* | ✅ | ✅ |
+| Forgot-password e-mail link | ✅ | ❌ *(no link is created)* | ✅ |
+| Issue a temporary password | ❌ `403` | ❌ `403` | ✅ *(not for guests or themselves)* |
 | Customers, mechanics, users, statistics | ❌ `403` | ❌ `403` | ✅ |
 
 ## API
@@ -217,14 +228,14 @@ Interactive docs at **`/swagger-ui.html`** (first `POST /api/v1/auth/login`, the
 
 | Area | Endpoints | Access |
 |---|---|---|
-| Auth | `POST /auth/register` · `POST /auth/login` · `POST /auth/guest` *(demo only, else `404`)* | public |
+| Auth | `POST /auth/register` · `POST /auth/login` · `POST /auth/guest` *(demo only, else `404`)* · `POST /auth/password/forgot` *(always `202`)* · `POST /auth/password/reset` | public |
 | Me | `GET·PUT·DELETE /auth/me` · `POST /auth/password` | signed in |
-| Appointments | `GET·POST /appointments` · `GET·PUT /appointments/{id}` · `PATCH /{id}/status` · `GET /slots?date=&vehicleId=` | customer (own) / admin |
+| Appointments | `GET·POST /appointments` · `GET·PUT /appointments/{id}` · `PATCH /{id}/status` · `GET /slots?date=&vehicleId=` · `GET /{id}/calendar.ics` | customer (own) / admin |
 | Appointments (admin) | `PATCH /appointments/{id}/manage` · `DELETE /appointments/{id}` | admin |
 | Vehicles | `GET·POST /vehicles?q=` · `GET·PUT·DELETE /vehicles/{id}` · `GET /vehicles/{id}/appointments` | customer (own) / admin |
 | Upload | `POST /uploads` | signed in |
 | Customers · Mechanics | `/customers/**` · `/mechanics/**` (`?q=`, pagination) | admin |
-| Admin | `GET /admin/stats` · `GET /admin/users` · `PATCH /admin/users/{id}/enabled` | admin |
+| Admin | `GET /admin/stats` · `GET /admin/users` · `PATCH /admin/users/{id}/enabled` · `POST /admin/users/{id}/temporary-password` | admin |
 | Public | `GET /public/site` · `GET /actuator/health` | everyone |
 
 Errors share one shape: `{ timestamp, status, error, message, path, validationErrors? }` — `400` validation · `401` not signed in · `403` forbidden ·
@@ -255,7 +266,7 @@ Residual risks (no e-mail verification, in-memory rate limits for a single node,
 ## Tests
 
 ```bash
-./mvnw verify        # 172 tests + coverage report (target/site/jacoco/index.html)
+./mvnw verify        # 200 tests + coverage report (target/site/jacoco/index.html)
 ```
 
 **~94 % line coverage.** Unit tests (booking rules with a fixed `Clock`, state machine, policy, plate normalisation, login/rate limits, upload signatures);

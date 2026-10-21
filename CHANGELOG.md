@@ -3,6 +3,39 @@
 All notable changes are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project
 uses [Semantic Versioning](https://semver.org/). *(Türkçe özet her sürümün başındadır.)*
 
+## [1.4.0] — 2026-10-21
+
+**TR:** "Randevudan sonra da bilgilendir" paketi: muayene/bakım hatırlatıcısı, takvime ekle (`.ics`), e-posta bildirimleri (onay, 24 saat
+kala hatırlatma, "aracınız hazır"; SMTP yoksa yalnızca log) ve parola kurtarma (yönetici geçici parolası + e-postayla tek kullanımlık
+bağlantı). Analizdeki **K5** bulgusu kapandı. Plan: [docs/plans/2026-10-21-paket-c.md](docs/plans/2026-10-21-paket-c.md).
+
+### Added
+- **Inspection / service reminders:** vehicles get optional `inspectionDate`, `nextServiceDate` and `nextServiceMileage` (must exceed the current
+  km). Vehicle cards show "due in N days" / "overdue" badges; the customer home page lists them with a booking shortcut that preselects the
+  vehicle and service; `GET /admin/stats` returns `vehicleReminders` (30 days ahead or overdue, max 8) and `vehicleRemindersTotal`.
+  Guest sample cars carry example dates.
+- **Add to calendar:** `GET /api/v1/appointments/{id}/calendar.ics` for pending (`TENTATIVE`) and approved (`CONFIRMED`) bookings, RFC 5545,
+  `TZID=Europe/Istanbul` with `VTIMEZONE`, duration per service type, 2-hour alarm, escaped text and 75-octet folding. Same ownership rule (`404`);
+  other statuses `409`.
+- **E-mail notifications** (`spring-boot-starter-mail`): approved, reminder 24 hours before (every 15 minutes, once per booking via
+  `reminder_sent_at`), completed. Sent after commit on a separate thread; SMTP failures are logged, never break the request. With `MAIL_HOST`
+  empty nothing is sent and the message is logged; `.invalid` (guest) addresses are never mailed.
+- **Password recovery:** `POST /api/v1/admin/users/{id}/temporary-password` (shown once, BCrypt-stored, forces a change at first sign-in — other
+  API calls answer `403` until then); `POST /api/v1/auth/password/forgot` (always `202`, 10/h per IP, 3/h per e-mail) and
+  `POST /api/v1/auth/password/reset` (32-byte token, SHA-256 stored, 30 minutes, single use). UI: "Parolamı unuttum", reset screen,
+  forced-change screen, "Geçici parola" in the users table.
+- 28 tests (200 total, ~94 % line coverage).
+
+### Changed
+- Changing the password clears a pending reset link and the temporary-password flag.
+- `management.health.mail.enabled=false`: an unreachable SMTP server does not fail `/actuator/health`.
+- `ServiceType` carries a Turkish label and a calendar duration.
+
+### Upgrade notes
+- New nullable columns (`vehicles.inspection_date`, `next_service_date`, `next_service_mileage`, `service_appointments.reminder_sent_at`,
+  `users.reset_token_hash`, `reset_token_expires_at`) and `users.must_change_password` (default `false`) are added by `ddl-auto=update`; no
+  enum is touched. Verified on an existing H2 file database. New settings: `MAIL_*`, `APP_BASE_URL` — see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
 ## [1.3.0] — 2026-10-21
 
 **TR:** "Canlı demo kendini anlatsın" paketi: girişsiz tanıtım sayfası (hizmet, süre, tahmini ücret, çalışma saatleri), demoda misafir
