@@ -42,6 +42,7 @@ import java.util.Base64;
 import java.util.Collections;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Misafir (demo) hesaplari: olusturma, ornek veri uretme ve suresi dolanlari temizleme.
@@ -68,6 +69,15 @@ public class GuestServiceImpl implements GuestService {
     private static final int PURGE_BATCH = 200;
     private static final int SLOT_ATTEMPTS = 30;
     private static final long NO_EXCLUDE = -1L;
+    private static final int APPROVE_BATCH = 50;
+
+    /** Demo onayinda yazilan tahmini ucret; tanitim sayfasindaki fiyat araliklarinin icindedir (static/js/core.js SERVICES). */
+    private static final Map<ServiceType, BigDecimal> DEMO_COST = Map.of(
+            ServiceType.PERIYODIK_BAKIM, new BigDecimal("3500"),
+            ServiceType.ARIZA, new BigDecimal("750"),
+            ServiceType.LASTIK, new BigDecimal("1800"),
+            ServiceType.KAPORTA, new BigDecimal("4500"),
+            ServiceType.MUAYENE, new BigDecimal("1200"));
 
     /** Ornek arac katalogu (gorseller static/img/cars altindaki ozgun SVG cizimlerdir). */
     private record CarModel(String brand, String model, int year, int mileage, String image) {
@@ -188,6 +198,42 @@ public class GuestServiceImpl implements GuestService {
             log.info("Demo: süresi dolan {} misafir hesabı silindi.", total);
         }
         return total;
+    }
+
+    @Override
+    public int autoApprovePending() {
+        if (!props.guestEnabled() || props.guestAutoApproveSeconds() < 0) {
+            return 0;
+        }
+        LocalDateTime now = LocalDateTime.now(clock);
+        List<Long> ids = appointmentRepository.findGuestPendingIdsCreatedBefore(
+                now.minusSeconds(props.guestAutoApproveSeconds()), now, PageRequest.of(0, APPROVE_BATCH));
+        if (ids.isEmpty()) {
+            return 0;
+        }
+        bookingLock.lockSingleton(); // usta cakismasi denetimi normal atama akisiyla ayni kilit altinda
+        List<Mechanic> mechanics = mechanicRepository.findAll().stream().filter(Mechanic::isAvailable).toList();
+        int approved = 0;
+        for (Long id : ids) {
+            // satir kilidiyle yeniden oku: misafir tam bu anda iptal ettiyse onay iptali ezmesin
+            ServiceAppointment a = appointmentRepository.findByIdForUpdate(id).orElse(null);
+            if (a == null || a.getStatus() != AppointmentStatus.BEKLEMEDE) {
+                continue;
+            }
+            Mechanic mechanic = mechanics.stream()
+                    .filter(m -> !appointmentRepository.existsMechanicBusy(m.getId(), a.getAppointmentDate(), a.getId()))
+                    .findFirst().orElse(null);
+            a.setMechanic(mechanic);
+            a.setEstimatedCost(DEMO_COST.get(a.getServiceType()));
+            a.setAdminNote(mechanic == null
+                    ? "Talebiniz onaylandı; ustanız randevu günü atanacak. (Demo: bu onay otomatik verildi.)"
+                    : "Talebiniz onaylandı, ustanız %s %s. Aracınızı randevu saatinde bekliyoruz. (Demo: bu onay otomatik verildi.)"
+                            .formatted(mechanic.getFirstName(), mechanic.getLastName()));
+            a.setStatus(AppointmentStatus.ONAYLANDI);
+            appointmentRepository.saveAndFlush(a); // sonraki talebin usta cakismasi sorgusu bu atamayi gorsun
+            approved++;
+        }
+        return approved;
     }
 
     // ---- ornek veri ----

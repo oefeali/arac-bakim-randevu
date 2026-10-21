@@ -1,0 +1,54 @@
+package com.beykent.servisrandevu.integration;
+
+import com.beykent.servisrandevu.service.GuestService;
+import com.fasterxml.jackson.databind.JsonNode;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.test.context.TestPropertySource;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/**
+ * Herkese acik demo: servis tarafini sunucu "oynar". Misafirin bekleyen talebi kisa sure sonra onaylanir; misafirin
+ * yetkisi degismez (hala yalnizca musteri) ve gercek musterilerin talepleri asla otomatik onaylanmaz.
+ */
+@TestPropertySource(properties = {
+        "app.demo.guest-enabled=true",
+        "app.demo.guest-max-per-hour-per-ip=1000",
+        "app.demo.guest-auto-approve-seconds=0"})
+class GuestAutoApproveIntegrationTest extends AbstractIntegrationTest {
+
+    @Autowired GuestService guestService;
+
+    @Test
+    @DisplayName("demo: misafirin talebi otomatik onaylanir (usta, ucret, demo notu); gercek musterinin talebine dokunulmaz")
+    void approvesOnlyGuestRequests() throws Exception {
+        String admin = adminToken();
+        for (int i = 0; i < 3; i++) {
+            createMechanic(admin, true);
+        }
+        Account real = registerCustomer();
+        long realAppt = book(real.token(), createVehicle(real.token(), null), slot(bookableDay(3), 10));
+
+        String guest = read(mvc.perform(post("/api/v1/auth/guest")).andExpect(status().isCreated()).andReturn())
+                .get("token").asText();
+        long guestVehicle = read(getAs(guest, "/api/v1/vehicles")).get("content").get(0).get("id").asLong();
+        long guestAppt = book(guest, guestVehicle, slot(bookableDay(4), 11));
+
+        int approved = guestService.autoApprovePending();
+
+        assertThat(approved).isPositive();
+        JsonNode g = read(getAs(guest, "/api/v1/appointments/" + guestAppt));
+        assertThat(g.get("status").asText()).isEqualTo("ONAYLANDI");
+        assertThat(g.get("mechanicId").isNull()).isFalse();
+        assertThat(g.get("estimatedCost").decimalValue()).isPositive();
+        assertThat(g.get("adminNote").asText()).contains("Demo");
+
+        JsonNode r = read(getAs(real.token(), "/api/v1/appointments/" + realAppt));
+        assertThat(r.get("status").asText()).isEqualTo("BEKLEMEDE");
+        assertThat(r.path("adminNote").asText("")).isEmpty();
+    }
+}

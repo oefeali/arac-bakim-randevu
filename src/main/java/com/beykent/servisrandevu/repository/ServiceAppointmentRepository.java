@@ -136,6 +136,19 @@ public interface ServiceAppointmentRepository
     int cancelStalePending(@Param("cutoff") LocalDateTime cutoff, @Param("note") String note,
                            @Param("now") LocalDateTime now);
 
+    /**
+     * Demo otomatik onayi icin: yalnizca MISAFIR hesaplarina ait, {@code cutoff}'tan once acilmis ve saati henuz gelmemis
+     * bekleyen talepler (kimlik listesi; her biri kilit altinda yeniden okunur).
+     */
+    @Query("""
+            select a.id from ServiceAppointment a
+            where a.status = com.beykent.servisrandevu.enums.AppointmentStatus.BEKLEMEDE
+              and a.createdAt < :cutoff and a.appointmentDate > :now
+              and exists (select u.id from AppUser u where u.customer = a.vehicle.customer and u.guest = true)
+            order by a.createdAt""")
+    List<Long> findGuestPendingIdsCreatedBefore(@Param("cutoff") LocalDateTime cutoff, @Param("now") LocalDateTime now,
+                                                Pageable page);
+
     // ---------------- Istatistik ----------------
 
     /** Duruma gore randevu sayilari ([durum, adet]). */

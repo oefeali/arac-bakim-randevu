@@ -21,4 +21,13 @@ public interface GuestService {
 
     /** Omru dolan misafir hesaplarini tum verileriyle siler; silinen hesap sayisini dondurur. */
     int purgeExpired();
+
+    /**
+     * Demoda servis tarafini "oynar": misafirlerin {@code app.demo.guest-auto-approve-seconds} once acilmis, saati henuz
+     * gelmemis bekleyen taleplerini onaylar (bos usta, hizmete gore tahmini ucret, "Demo" ibareli not). Gercek musterilere
+     * asla dokunmaz; misafirin yetkisini degistirmez.
+     *
+     * @return onaylanan talep sayisi
+     */
+    int autoApprovePending();
 }
