@@ -1,6 +1,11 @@
 package com.beykent.servisrandevu.controller;
 
+import com.beykent.servisrandevu.dto.request.AppointmentItemRequest;
 import com.beykent.servisrandevu.dto.request.AppointmentManageRequest;
+import com.beykent.servisrandevu.dto.request.ItemDecisionRequest;
+import com.beykent.servisrandevu.dto.response.AppointmentItemsResponse;
+import com.beykent.servisrandevu.service.AppointmentItemService;
+import org.springframework.http.HttpStatus;
 import com.beykent.servisrandevu.dto.request.AppointmentStatusUpdateRequest;
 import com.beykent.servisrandevu.dto.request.ServiceAppointmentRequest;
 import com.beykent.servisrandevu.dto.response.PageResponse;
@@ -40,9 +45,42 @@ import java.time.LocalDate;
 public class ServiceAppointmentController {
 
     private final ServiceAppointmentService appointmentService;
+    private final AppointmentItemService itemService;
 
-    public ServiceAppointmentController(ServiceAppointmentService appointmentService) {
+    public ServiceAppointmentController(ServiceAppointmentService appointmentService, AppointmentItemService itemService) {
         this.appointmentService = appointmentService;
+        this.itemService = itemService;
+    }
+
+    // ---------------- is kalemleri ----------------
+
+    @GetMapping("/{id}/items")
+    @Operation(summary = "Is kalemleri ve toplamlar (onayli toplam = nihai ucret)")
+    public ResponseEntity<AppointmentItemsResponse> items(@PathVariable Long id) {
+        return ResponseEntity.ok(itemService.list(id));
+    }
+
+    @PostMapping("/{id}/items")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "[Yonetici] Kalem ekle (requiresApproval: ek is, musteri onayi gerekir)")
+    public ResponseEntity<AppointmentItemsResponse.Item> addItem(@PathVariable Long id,
+                                                                 @Valid @RequestBody AppointmentItemRequest request) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(itemService.add(id, request));
+    }
+
+    @DeleteMapping("/{id}/items/{itemId}")
+    @PreAuthorize("hasRole('ADMIN')")
+    @Operation(summary = "[Yonetici] Kalemi sil (sonuclanmamis randevuda)")
+    public ResponseEntity<Void> deleteItem(@PathVariable Long id, @PathVariable Long itemId) {
+        itemService.delete(id, itemId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PatchMapping("/{id}/items/{itemId}/decision")
+    @Operation(summary = "[Musteri] Onay bekleyen ek isi onayla / reddet")
+    public ResponseEntity<AppointmentItemsResponse.Item> decide(@PathVariable Long id, @PathVariable Long itemId,
+                                                                @Valid @RequestBody ItemDecisionRequest request) {
+        return ResponseEntity.ok(itemService.decide(id, itemId, request.approved()));
     }
 
     @PostMapping

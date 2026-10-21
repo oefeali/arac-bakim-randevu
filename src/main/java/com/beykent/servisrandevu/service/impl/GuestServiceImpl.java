@@ -3,17 +3,21 @@ package com.beykent.servisrandevu.service.impl;
 import com.beykent.servisrandevu.config.DemoProperties;
 import com.beykent.servisrandevu.dto.response.AuthResponse;
 import com.beykent.servisrandevu.entity.AppUser;
+import com.beykent.servisrandevu.entity.AppointmentItem;
 import com.beykent.servisrandevu.entity.Customer;
 import com.beykent.servisrandevu.entity.Mechanic;
 import com.beykent.servisrandevu.entity.ServiceAppointment;
 import com.beykent.servisrandevu.entity.Vehicle;
 import com.beykent.servisrandevu.enums.AppointmentStatus;
+import com.beykent.servisrandevu.enums.ItemKind;
+import com.beykent.servisrandevu.enums.ItemStatus;
 import com.beykent.servisrandevu.enums.Role;
 import com.beykent.servisrandevu.enums.ServiceType;
 import com.beykent.servisrandevu.exception.ResourceNotFoundException;
 import com.beykent.servisrandevu.exception.TooManyRequestsException;
 import com.beykent.servisrandevu.mapper.UserMapper;
 import com.beykent.servisrandevu.repository.AppUserRepository;
+import com.beykent.servisrandevu.repository.AppointmentItemRepository;
 import com.beykent.servisrandevu.repository.BookingLockRepository;
 import com.beykent.servisrandevu.repository.CustomerRepository;
 import com.beykent.servisrandevu.repository.MechanicRepository;
@@ -81,6 +85,10 @@ public class GuestServiceImpl implements GuestService {
             ServiceType.KAPORTA, new BigDecimal("4500"),
             ServiceType.MUAYENE, new BigDecimal("1200"));
 
+    /** Demo onayinda onerilen ek is (musteri onayi bekler). */
+    private static final String DEMO_EXTRA_TEXT = "Ek iş önerisi: silecek süpürgesi takımı (yıpranmış)";
+    private static final BigDecimal DEMO_EXTRA_AMOUNT = new BigDecimal("450");
+
     /** Ornek arac katalogu (gorseller static/img/cars altindaki ozgun SVG cizimlerdir). */
     private record CarModel(String brand, String model, int year, int mileage, String image) {
     }
@@ -110,6 +118,7 @@ public class GuestServiceImpl implements GuestService {
     private final RateLimiter rateLimiter;
     private final Clock clock;
     private final WorkshopSchedule schedule;
+    private final AppointmentItemRepository itemRepository;
     private final SecureRandom random = new SecureRandom();
 
     public GuestServiceImpl(DemoProperties props,
@@ -124,7 +133,9 @@ public class GuestServiceImpl implements GuestService {
                             JwtService jwtService,
                             RateLimiter rateLimiter,
                             Clock clock,
-                            WorkshopSchedule schedule) {
+                            WorkshopSchedule schedule,
+                            AppointmentItemRepository itemRepository) {
+        this.itemRepository = itemRepository;
         this.schedule = schedule;
         this.props = props;
         this.userRepository = userRepository;
@@ -236,10 +247,15 @@ public class GuestServiceImpl implements GuestService {
             a.setEstimatedCost(DEMO_COST.get(a.getServiceType()));
             a.setAdminNote(mechanic == null
                     ? "Talebiniz onaylandı; ustanız randevu günü atanacak. (Demo: bu onay otomatik verildi.)"
-                    : "Talebiniz onaylandı, ustanız %s %s. Aracınızı randevu saatinde bekliyoruz. (Demo: bu onay otomatik verildi.)"
+                    : "Talebiniz onaylandı, ustanız %s %s. Aracınızı randevu saatinde bekliyoruz. Ek iş önerimiz onayınızı bekliyor. (Demo: bu onay otomatik verildi.)"
                             .formatted(mechanic.getFirstName(), mechanic.getLastName()));
             a.setStatus(AppointmentStatus.ONAYLANDI);
             appointmentRepository.saveAndFlush(a); // sonraki talebin usta cakismasi sorgusu bu atamayi gorsun
+            // ziyaretci kalem dokumunu ve ek is onayini da gorsun
+            itemRepository.save(AppointmentItem.builder().appointment(a).kind(ItemKind.ISCILIK)
+                    .description(a.getServiceType().label() + " işçiliği").amount(a.getEstimatedCost()).status(ItemStatus.ONAYLANDI).build());
+            itemRepository.save(AppointmentItem.builder().appointment(a).kind(ItemKind.PARCA)
+                    .description(DEMO_EXTRA_TEXT).amount(DEMO_EXTRA_AMOUNT).status(ItemStatus.ONAY_BEKLIYOR).build());
             approved++;
         }
         return approved;

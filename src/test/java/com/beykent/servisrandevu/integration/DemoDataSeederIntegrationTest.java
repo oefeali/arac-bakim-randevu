@@ -71,5 +71,14 @@ class DemoDataSeederIntegrationTest {
         String ahmet = call("POST", "/api/v1/auth/login", null, Map.of("email", "ahmet.yilmaz@example.com", "password", "Musteri123!")).get("token").asText();
         JsonNode mine = call("GET", "/api/v1/vehicles?size=100", ahmet, null);
         assertThat(mine.get("totalElements").asInt()).isEqualTo(3);
+
+        // ornek is kalemleri: ahmet'in kaporta randevusunda onayi bekleyen bir ek is var, nihai ucret onaylilarin toplami
+        JsonNode myAppts = call("GET", "/api/v1/appointments?size=100", ahmet, null).get("content");
+        JsonNode withExtra = null;
+        for (JsonNode a : myAppts) {
+            if (a.get("pendingItemCount").asInt() > 0) withExtra = a;
+        }
+        assertThat(withExtra).as("onay bekleyen ek isli randevu").isNotNull();
+        assertThat(withExtra.get("finalCost").decimalValue()).isEqualByComparingTo("5500");
     }
 }

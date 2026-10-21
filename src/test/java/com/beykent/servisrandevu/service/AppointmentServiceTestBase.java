@@ -57,6 +57,7 @@ abstract class AppointmentServiceTestBase {
     @Mock BookingLockRepository bookingLock;
     @Mock GuestPolicy guestPolicy;
     @Mock ApplicationEventPublisher events;
+    @Mock com.beykent.servisrandevu.repository.AppointmentItemRepository itemRepository;
 
     ServiceAppointmentServiceImpl service;
     Vehicle vehicle;
@@ -70,7 +71,7 @@ abstract class AppointmentServiceTestBase {
                 new ServiceAppointmentMapper(policy), currentUser, policy, bookingLock, guestPolicy,
                 new SiteProperties("AutoServis", "", "", ""), events,
                 new AppointmentMails(new SiteProperties("AutoServis", "", "", "")),
-                new WorkshopSchedule(appointmentRepository, mechanicRepository, policy));
+                new WorkshopSchedule(appointmentRepository, mechanicRepository, policy), itemRepository);
 
         Customer owner = Customer.builder().id(10L).firstName("Ahmet").lastName("Yilmaz").phone("5321112233").build();
         vehicle = Vehicle.builder().id(1L).plate("34 ABC 34").brand("Toyota").model("Corolla").customer(owner).build();

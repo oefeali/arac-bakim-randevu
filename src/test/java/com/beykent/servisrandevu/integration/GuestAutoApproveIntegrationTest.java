@@ -47,6 +47,22 @@ class GuestAutoApproveIntegrationTest extends AbstractIntegrationTest {
         assertThat(g.get("estimatedCost").decimalValue()).isPositive();
         assertThat(g.get("adminNote").asText()).contains("Demo");
 
+        // demo kalemleri: onayli iscilik + musteri onayi bekleyen ek is; misafir de musteri kurallarina tabi
+        flushAndClear();
+        JsonNode items = read(getAs(guest, "/api/v1/appointments/" + guestAppt + "/items"));
+        assertThat(items.get("items")).hasSize(2);
+        assertThat(items.get("approvedTotal").decimalValue()).isEqualByComparingTo(g.get("estimatedCost").decimalValue());
+        long extra = items.get("items").get(1).get("id").asLong();
+        assertThat(mvc.perform(auth(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch(
+                        "/api/v1/appointments/" + guestAppt + "/items/" + extra + "/decision"), guest)
+                .contentType(org.springframework.http.MediaType.APPLICATION_JSON).content(body(java.util.Map.of("approved", true))))
+                .andReturn().getResponse().getStatus()).isEqualTo(200);
+        assertThat(mvc.perform(auth(post("/api/v1/appointments/" + guestAppt + "/items"), guest)
+                .contentType(org.springframework.http.MediaType.APPLICATION_JSON)
+                .content(body(java.util.Map.of("kind", "PARCA", "description", "Misafir kalemi", "amount", 1))))
+                .andReturn().getResponse().getStatus()).isEqualTo(403);
+        assertThat(getAs(real.token(), "/api/v1/appointments/" + guestAppt + "/items").getResponse().getStatus()).isEqualTo(404);
+
         JsonNode r = read(getAs(real.token(), "/api/v1/appointments/" + realAppt));
         assertThat(r.get("status").asText()).isEqualTo("BEKLEMEDE");
         assertThat(r.path("adminNote").asText("")).isEmpty();

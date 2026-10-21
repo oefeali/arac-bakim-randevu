@@ -54,6 +54,8 @@ public class ServiceAppointmentMapper {
                 .status(entity.getStatus())
                 .description(entity.getDescription())
                 .estimatedCost(entity.getEstimatedCost())
+                .finalCost(entity.getFinalCost())
+                .pendingItemCount(entity.getPendingItemCount() == null ? 0 : entity.getPendingItemCount())
                 .adminNote(entity.getAdminNote())
                 .vehicleId(vehicle != null ? vehicle.getId() : null)
                 .vehiclePlate(vehicle != null ? vehicle.getPlate() : null)

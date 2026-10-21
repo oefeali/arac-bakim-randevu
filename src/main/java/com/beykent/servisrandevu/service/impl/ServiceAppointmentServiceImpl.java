@@ -11,11 +11,13 @@ import com.beykent.servisrandevu.entity.Mechanic;
 import com.beykent.servisrandevu.entity.ServiceAppointment;
 import com.beykent.servisrandevu.entity.Vehicle;
 import com.beykent.servisrandevu.enums.AppointmentStatus;
+import com.beykent.servisrandevu.enums.ItemStatus;
 import com.beykent.servisrandevu.enums.ServiceType;
 import com.beykent.servisrandevu.exception.BusinessRuleException;
 import com.beykent.servisrandevu.exception.DuplicateResourceException;
 import com.beykent.servisrandevu.exception.ResourceNotFoundException;
 import com.beykent.servisrandevu.mapper.ServiceAppointmentMapper;
+import com.beykent.servisrandevu.repository.AppointmentItemRepository;
 import com.beykent.servisrandevu.repository.BookingLockRepository;
 import com.beykent.servisrandevu.repository.MechanicRepository;
 import com.beykent.servisrandevu.repository.ServiceAppointmentRepository;
@@ -89,6 +91,7 @@ public class ServiceAppointmentServiceImpl implements ServiceAppointmentService 
     private final ApplicationEventPublisher events;
     private final AppointmentMails mails;
     private final WorkshopSchedule schedule;
+    private final AppointmentItemRepository itemRepository;
 
     public ServiceAppointmentServiceImpl(ServiceAppointmentRepository appointmentRepository,
                                          VehicleRepository vehicleRepository,
@@ -101,7 +104,9 @@ public class ServiceAppointmentServiceImpl implements ServiceAppointmentService 
                                          SiteProperties site,
                                          ApplicationEventPublisher events,
                                          AppointmentMails mails,
-                                         WorkshopSchedule schedule) {
+                                         WorkshopSchedule schedule,
+                                         AppointmentItemRepository itemRepository) {
+        this.itemRepository = itemRepository;
         this.schedule = schedule;
         this.mails = mails;
         this.guestPolicy = guestPolicy;
@@ -276,6 +281,11 @@ public class ServiceAppointmentServiceImpl implements ServiceAppointmentService 
             }
             if (target == AppointmentStatus.DEVAM_EDIYOR && appointment.getMechanic() == null) {
                 throw new BusinessRuleException("Usta atanmadan iş başlatılamaz. Önce bir usta atayın.");
+            }
+            // nihai ucret belirsiz kalmasin: musteri ek isi yanitlamadan is kapanmaz (kalem islemleri ayni satiri kilitler)
+            if (target == AppointmentStatus.TAMAMLANDI
+                    && itemRepository.existsByAppointmentIdAndStatus(appointment.getId(), ItemStatus.ONAY_BEKLIYOR)) {
+                throw new BusinessRuleException("Müşteri onayı bekleyen ek iş varken iş tamamlanamaz. Kalemi silin veya müşterinin yanıtını bekleyin.");
             }
         }
 

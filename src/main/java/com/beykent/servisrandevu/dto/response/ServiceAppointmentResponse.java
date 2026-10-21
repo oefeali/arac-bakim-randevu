@@ -31,6 +31,12 @@ public class ServiceAppointmentResponse {
     private String description;
     private BigDecimal estimatedCost;
 
+    /** Nihai ucret: onayli is kalemlerinin toplami; kalem yoksa null. */
+    private BigDecimal finalCost;
+
+    /** Musteri onayi bekleyen ek is kalemi sayisi. */
+    private int pendingItemCount;
+
     /** Yoneticinin musteriye gorunen notu. */
     private String adminNote;
 
