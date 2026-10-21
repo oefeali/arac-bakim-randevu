@@ -11,8 +11,8 @@ servis yöneticisi talepleri onaylar, usta atar ve günü bir yönetim panelinde
 ![Java 17](https://img.shields.io/badge/Java-17-orange)
 ![Spring Boot 3.5](https://img.shields.io/badge/Spring%20Boot-3.5-6db33f)
 ![Spring Security](https://img.shields.io/badge/Spring%20Security-JWT-6db33f)
-![Testler](https://img.shields.io/badge/test-158%20ge%C3%A7iyor-brightgreen)
-![Kapsam](https://img.shields.io/badge/kapsam-95%25-brightgreen)
+![Testler](https://img.shields.io/badge/test-170%20ge%C3%A7iyor-brightgreen)
+![Kapsam](https://img.shields.io/badge/kapsam-94%25-brightgreen)
 ![Lisans MIT](https://img.shields.io/badge/lisans-MIT-blue)
 
 🇬🇧 [English README](README.md)
@@ -92,6 +92,7 @@ Kendiniz çalıştırabilir ya da kendi kopyanızı yayınlayabilirsiniz (Render
 
 **Yönetici paneli**
 - Panel: bugün / onay bekleyen / 7 günlük iş / aylık tamamlanan tutar, durum dağılımı, **usta iş yükü** (hepsi sunucuda hesaplanır)
+  ve **sonuç bekleyenler** — günü geçmiş onaylı işler: başlatılır ya da "Gelmedi" olarak kapatılır
 - **Randevu yönetimi tablosu:** durum / dönem / usta filtresi, plaka-müşteri-telefon araması; satır içi *Onayla → Başlat → Tamamla → İptal*;
   onaylarken usta + ücret + müşteri notu tek adımda
 - Müşteri adına randevu (telefonla gelen talepler); müşteri, araç, usta yönetimi (sunucu taraflı arama, sayfalama); hesapları etkinleştir / devre dışı bırak
@@ -106,6 +107,9 @@ Kendiniz çalıştırabilir ya da kendi kopyanızı yayınlayabilirsiniz (Render
 - Aynı araç aynı saate iki randevu alamaz — **iptal edilen randevu saati serbest bırakır**
 - Saat başına randevu = **müsait usta sayısı**; bir usta aynı anda iki işte olamaz; **ustasız iş başlatılamaz**
 - Durum makinesi `BEKLEMEDE → ONAYLANDI → DEVAM_EDIYOR → TAMAMLANDI` (her aktif durumda iptal); son durumlar değişmez
+- **Hiçbir randevu sonsuza kadar "aktif" kalmaz:** kimsenin onaylamadığı talep, günü geçince otomatik iptal edilir; geçmiş güne onay
+  verilemez; müşterinin gelmediği onaylı randevu **`GELMEDI`** olarak kapatılır
+- Müşteri **onaylanmış** randevusunu saatine **2 saatten** az kala iptal edemez (`app.booking.cancel-cutoff-hours`); bekleyen talebi her zaman
 - Aktif randevusu olan müşteri/araç silinemez; **eşzamanlı istekler fazla rezervasyon yapamaz** (veritabanı kilidi)
 
 ## Mimari
@@ -129,11 +133,13 @@ stateDiagram-v2
     BEKLEMEDE --> ONAYLANDI : yönetici onaylar (+usta, +ücret)
     ONAYLANDI --> DEVAM_EDIYOR : başlar (usta zorunlu)
     DEVAM_EDIYOR --> TAMAMLANDI
-    BEKLEMEDE --> IPTAL : müşteri / yönetici
-    ONAYLANDI --> IPTAL : müşteri / yönetici
+    BEKLEMEDE --> IPTAL : müşteri / yönetici · günü geçince otomatik
+    ONAYLANDI --> IPTAL : müşteri (en geç 2 saat önce) / yönetici
+    ONAYLANDI --> GELMEDI : yönetici, saat geçtikten sonra
     DEVAM_EDIYOR --> IPTAL : yalnızca yönetici
     TAMAMLANDI --> [*]
     IPTAL --> [*]
+    GELMEDI --> [*]
 ```
 
 ## Teknoloji
@@ -190,8 +196,8 @@ Yapılandırma, ters vekil ayarı (`TRUSTED_PROXIES`), yedekleme, yükseltme ve 
 | Tüm müşteri / araç / randevuları görme | ❌ | ❌ | ✅ |
 | Randevu oluşturma | ✅ *(kendi aracı)* | ✅ *(en fazla 4 aktif)* | ✅ *(herkes adına)* |
 | Randevu düzenleme (*Beklemede*) | ✅ *(kendi)* | ✅ | ✅ |
-| Randevu iptali | ✅ *(Beklemede / Onaylandı)* | ✅ | ✅ |
-| Onaylama · başlatma · tamamlama | ❌ | ❌ | ✅ |
+| Randevu iptali | ✅ *(Beklemede; Onaylandı ise en geç 2 saat önce)* | ✅ | ✅ |
+| Onaylama · başlatma · tamamlama · gelmedi | ❌ | ❌ | ✅ |
 | Usta atama · ücret · müşteri notu | ❌ | ❌ | ✅ |
 | Randevu silme | ❌ | ❌ | ✅ *(Beklemede / İptal)* |
 | Araç ekle / düzenle / sil | ✅ *(kendi; geçmişi olan silinemez)* | ✅ *(en fazla 4; hazır görseller)* | ✅ *(aktif randevusu olan silinemez)* |
@@ -243,10 +249,10 @@ Kalan riskler (e-posta doğrulaması yok, tek sunucu için bellek içi hız sın
 ## Testler
 
 ```bash
-./mvnw verify        # 158 test + kapsam raporu (target/site/jacoco/index.html)
+./mvnw verify        # 170 test + kapsam raporu (target/site/jacoco/index.html)
 ```
 
-**~%95 satır kapsamı.** Birim testleri (sabit `Clock` ile randevu kuralları, durum makinesi, politika, plaka normalizasyonu, giriş/hız sınırları, yükleme imzaları);
+**~%94 satır kapsamı.** Birim testleri (sabit `Clock` ile randevu kuralları, durum makinesi, politika, plaka normalizasyonu, giriş/hız sınırları, yükleme imzaları);
 MockMvc ile **gerçek JWT akışlı** tam yığın entegrasyon testleri (roller, **müşteriler arası izolasyon**, yaşam döngüsü, kapasite ve usta çakışmaları,
 silme korumaları, arama kapsamı, istatistikler, KVKK silme); **saldırgan gözüyle güvenlik testleri** (sahte jetonlar, IDOR taraması, toplu atama,
 kilit aşma, devasa gövdeler, yol gezintisi); **demo modu testleri** (misafir asla yönetici değil, misafirler birbirini göremez, kotalar, kapalı

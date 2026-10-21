@@ -11,8 +11,8 @@ the shop's admin approves requests, assigns mechanics and runs the day from a ma
 ![Java 17](https://img.shields.io/badge/Java-17-orange)
 ![Spring Boot 3.5](https://img.shields.io/badge/Spring%20Boot-3.5-6db33f)
 ![Spring Security](https://img.shields.io/badge/Spring%20Security-JWT-6db33f)
-![Tests](https://img.shields.io/badge/tests-158%20passing-brightgreen)
-![Coverage](https://img.shields.io/badge/coverage-95%25-brightgreen)
+![Tests](https://img.shields.io/badge/tests-170%20passing-brightgreen)
+![Coverage](https://img.shields.io/badge/coverage-94%25-brightgreen)
 ![License MIT](https://img.shields.io/badge/license-MIT-blue)
 
 🇹🇷 [Türkçe README](README.tr.md)
@@ -91,7 +91,8 @@ Run it yourself or deploy your own copy (Render blueprint included): [docs/DEPLO
 - Edit an appointment while it is *pending*, cancel it, and follow a progress bar, the assigned mechanic and the shop's service note
 
 **Admin panel**
-- Dashboard: today / pending / next 7 days / completed total this month, status distribution, **mechanic workload** (all computed on the server)
+- Dashboard: today / pending / next 7 days / completed total this month, status distribution, **mechanic workload** (all computed on the server),
+  and **jobs awaiting an outcome** — approved bookings from earlier days to start or close as a no-show
 - **Management table:** filter by status / period / mechanic, search by plate, customer or phone; inline *Approve → Start → Complete → Cancel*;
   approve with mechanic + price + customer note in one step
 - Book on behalf of a customer (phone calls), manage customers, vehicles and mechanics (server-side search, pagination), enable / disable accounts
@@ -106,6 +107,9 @@ Run it yourself or deploy your own copy (Render blueprint included): [docs/DEPLO
 - One vehicle can't hold two bookings at the same time — **a cancelled booking frees its slot**
 - Slots per hour = number of **available mechanics**; a mechanic can't hold two jobs at once; **no mechanic, no start**
 - State machine `BEKLEMEDE → ONAYLANDI → DEVAM_EDIYOR → TAMAMLANDI` (cancel from any active state); final states never change
+- **Nothing stays "active" forever:** a request nobody approved is cancelled automatically once its day is over, a past day can't be
+  approved, and an approved booking the customer missed is closed as **`GELMEDI` (no-show)**
+- A customer can't cancel an **approved** booking less than **2 hours** before it (`app.booking.cancel-cutoff-hours`); a pending one any time
 - A customer or vehicle with an active appointment can't be deleted; **concurrent requests can't over-book** (database lock)
 
 ## Architecture
@@ -130,11 +134,13 @@ stateDiagram-v2
     BEKLEMEDE --> ONAYLANDI : admin approves (+mechanic, +price)
     ONAYLANDI --> DEVAM_EDIYOR : starts (mechanic required)
     DEVAM_EDIYOR --> TAMAMLANDI
-    BEKLEMEDE --> IPTAL : customer / admin
-    ONAYLANDI --> IPTAL : customer / admin
+    BEKLEMEDE --> IPTAL : customer / admin · automatically once the day is over
+    ONAYLANDI --> IPTAL : customer (≥ 2 h before) / admin
+    ONAYLANDI --> GELMEDI : admin, after the slot (no-show)
     DEVAM_EDIYOR --> IPTAL : admin only
     TAMAMLANDI --> [*]
     IPTAL --> [*]
+    GELMEDI --> [*]
 ```
 
 ## Tech stack
@@ -191,8 +197,8 @@ See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) for configuration, reverse-proxy se
 | See all customers / vehicles / appointments | ❌ | ❌ | ✅ |
 | Create an appointment | ✅ *(own vehicle)* | ✅ *(max 4 active)* | ✅ *(on behalf of anyone)* |
 | Edit an appointment (*pending*) | ✅ *(own)* | ✅ | ✅ |
-| Cancel an appointment | ✅ *(pending / approved)* | ✅ | ✅ |
-| Approve · start · complete | ❌ | ❌ | ✅ |
+| Cancel an appointment | ✅ *(pending; approved ≥ 2 h before)* | ✅ | ✅ |
+| Approve · start · complete · no-show | ❌ | ❌ | ✅ |
 | Assign mechanic · price · customer note | ❌ | ❌ | ✅ |
 | Delete an appointment | ❌ | ❌ | ✅ *(pending / cancelled)* |
 | Vehicles: add / edit / delete | ✅ *(own; can't delete if it has history)* | ✅ *(max 4; preset pictures)* | ✅ *(can't delete with active appointments)* |
@@ -244,10 +250,10 @@ Residual risks (no e-mail verification, in-memory rate limits for a single node,
 ## Tests
 
 ```bash
-./mvnw verify        # 158 tests + coverage report (target/site/jacoco/index.html)
+./mvnw verify        # 170 tests + coverage report (target/site/jacoco/index.html)
 ```
 
-**~95 % line coverage.** Unit tests (booking rules with a fixed `Clock`, state machine, policy, plate normalisation, login/rate limits, upload signatures);
+**~94 % line coverage.** Unit tests (booking rules with a fixed `Clock`, state machine, policy, plate normalisation, login/rate limits, upload signatures);
 full-stack integration tests through MockMvc with the **real JWT flow** (roles, **customer-to-customer isolation**, lifecycle, capacity and mechanic
 conflicts, delete guards, search scope, statistics, KVKK deletion); **attacker-style security tests** (forged tokens, IDOR sweep, mass assignment,
 lockout bypass, oversized bodies, path traversal); **demo-mode tests** (guest is never admin, guests can't see each other, quotas, closed actions,

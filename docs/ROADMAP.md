@@ -25,7 +25,7 @@ Kaynak: [GEREKSINIM_ANALIZI.md](GEREKSINIM_ANALIZI.md) (gerçek kullanıcı göz
 
 | Sürüm | Paket | İçerik | Kimin sorununu çözer | Durum |
 |---|---|---|---|---|
-| **v1.2** | **A — Doğru ve dürüst** | "Gelmedi" durumu · onaylanmamış geçmiş taleplerin otomatik iptali · geçmişe onay yok · panelde *sonuç bekleyen* randevular · onaylı randevuya iptal son süresi · `+90 (532) …` biçimli telefon | Yönetici (yanlış sayılar), müşteri (çelişkili ekran) | Devam ediyor — [plan](plans/2026-10-21-paket-a.md) |
+| **v1.2** | **A — Doğru ve dürüst** | "Gelmedi" durumu · onaylanmamış geçmiş taleplerin otomatik iptali · geçmişe onay yok · panelde *sonuç bekleyen* randevular · onaylı randevuya iptal son süresi · `+90 (532) …` biçimli telefon | Yönetici (yanlış sayılar), müşteri (çelişkili ekran) | ✅ Tamamlandı (170 test) — [plan](plans/2026-10-21-paket-a.md) |
 | v1.3 | B — Canlı demo kendini anlatsın | Herkese açık tanıtım bölümü (hizmetler, süre/fiyat aralığı, saatler, adres) · misafirin servis tarafını da görmesi · misafir randevusunun kendiliğinden ilerlemesi | Demo ziyaretçisi / işe alımcı, yeni müşteri | Planlandı |
 | v1.4 | C — Randevudan sonra da bilgilendir | Muayene / bakım hatırlatıcısı · takvime ekle (`.ics`) · e-posta bildirimleri (onay, hatırlatma, araç hazır) · parola sıfırlama | Müşteri | Planlandı |
 | v1.5 | D — Atölyenin gerçek zamanı | Haftalık usta × saat takvimi · iş kalemleri + müşterinin ek iş onayı · hizmete göre süre + uzmanlık eşleşmesi | Yönetici, müşteri (şeffaflık) | Planlandı |

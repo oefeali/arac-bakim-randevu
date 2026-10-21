@@ -112,6 +112,12 @@ Hesap bazlı tavan (20 hata) vekil zincirinden bağımsız olarak her zaman koru
 - Şema `ddl-auto=update` ile **otomatik genişler** (yeni tablo/sütun eklenir, veri korunur). Eski şemalı bir veritabanıyla yükseltme **denenmiştir** (mevcut veriler korundu). Sütun silme/yeniden adlandırma otomatik yapılmaz; sürümlü migration (Flyway) yol haritasındadır.
 - Eski kayıtlarda `created_at` boş olabilir (arayüz bunu "—" gösterir).
 - `users.guest` sütunu `false` varsayılanıyla eklenir; eski örnek araç fotoğraf adresleri (`/img/cars/cNN.jpg`) ilk açılışta yeni SVG adreslerine (`cNN.svg`) çevrilir.
+- **1.2.0 (`GELMEDI` durumu):** Hibernate, `service_appointments.status` sütununu ilk oluştururken izinli değerleri sabitler (H2: CHECK kısıtı ya da
+  ENUM, MySQL: `enum(...)`) ve `ddl-auto=update` yeni değeri eklemez. Uygulama açılırken `AppointmentStatusColumnMigration` eski listeyi bir kez
+  kaldırır (H2'de kısıt silinir / ENUM `varchar(20)` olur; MySQL'de `enum` → `varchar(20)`); log'da `service_appointments.status: …` satırı görünür.
+  Göç başarısız olursa uygulama yine açılır, yalnızca "Gelmedi" işaretleme hata verir; MySQL'de elle düzeltme:
+  `ALTER TABLE service_appointments MODIFY status VARCHAR(20) NOT NULL;`
+- Onaylanmamış eski talepler ilk açılıştan ~1 dakika sonra otomatik iptal edilir (eski veritabanında log'da adet yazılır).
 
 ## Sağlık ve izleme
 

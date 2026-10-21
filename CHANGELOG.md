@@ -3,6 +3,35 @@
 All notable changes are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project
 uses [Semantic Versioning](https://semver.org/). *(Türkçe özet her sürümün başındadır.)*
 
+## [1.2.0] — 2026-10-21
+
+**TR:** "Doğru ve dürüst" paketi — [gereksinim analizinin](docs/GEREKSINIM_ANALIZI.md) ilk adımı. Tarihi geçmiş randevular artık sonsuza kadar
+"aktif" kalmıyor: onaylanmamış talepler günü geçince otomatik iptal olur, geçmişe onay verilmez, gelmeyen müşteri **"Gelmedi"** ile kapatılır,
+onaylı randevu son 2 saatte müşteri tarafından iptal edilemez. Yol haritası: [docs/ROADMAP.md](docs/ROADMAP.md).
+
+### Added
+- **`GELMEDI` (no-show)** status: admin-only, `ONAYLANDI → GELMEDI` once the appointment time has passed; final and not deletable. Badge, filter and
+  chart row in the UI.
+- **Automatic expiry** of requests nobody approved: every 15 minutes, `BEKLEMEDE` appointments from earlier days become `IPTAL` with a note the customer
+  sees (an existing note is kept). `app.booking.expire-stale-enabled`.
+- **Cancel cutoff:** a customer can't cancel an approved appointment less than 2 hours before it (`app.booking.cancel-cutoff-hours`, 0–72); the value is
+  exposed in `GET /api/v1/public/site` and the cancel button explains why it is disabled. Pending requests and admins are not limited.
+- Admin dashboard card **"Sonuç Bekleyenler"**: approved jobs from earlier days that still need *start*, *no-show* or *cancel*.
+- `docs/GEREKSINIM_ANALIZI.md` (user-centred requirements analysis) and a package-based roadmap (v1.2–v1.5).
+- 12 tests (170 total, ~94 % line coverage).
+
+### Changed
+- A request whose day has passed can no longer be approved (`409`); the same day is still allowed.
+- Phone fields accept `+90 (532) 111-22-33` (non-digits are stripped before sending; the server rule is unchanged).
+
+### Fixed
+- The admin panel counted months-old requests as "pending approval", and a customer saw a past request as *Beklemede* next to
+  "0 active appointments".
+
+### Upgrade notes
+- Existing databases are migrated on start-up: Hibernate had frozen the allowed `status` values in the column (H2 CHECK constraint or ENUM, MySQL
+  `enum`), which rejected `GELMEDI`; the stale list is removed once. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
 ## [1.1.0] — 2026-10-06
 
 **TR:** Herkese açık canlı demo sürümü: parolasız **misafir girişi** (yalnızca müşteri yetkisi, yönetici yok), `demo` profili, Render dağıtımı,
