@@ -242,6 +242,7 @@ export async function loadAdminAppointments() {
       <div id="apptPager"></div>`;
     $$("[data-st]", c).forEach((b) => (b.onclick = () => { listState.status = b.dataset.st; listState.page = 0; loadAdminAppointments(); }));
     $$("[data-pr]", c).forEach((b) => (b.onclick = () => { listState.preset = b.dataset.pr; listState.page = 0; loadAdminAppointments(); }));
+    $$(".pill.active", c).forEach((p) => p.scrollIntoView({ inline: "center", block: "nearest" })); // telefonda seçili filtreler görünür kalsın
     $("#fMech").onchange = (e) => { listState.mechanicId = e.target.value; listState.page = 0; loadAdminAppointments(); };
     wireSearch("fQ", (q) => { listState.q = q; listState.page = 0; loadAdminAppointments().then(() => { const el = $("#fQ"); if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } }); });
     $("#aNew").onclick = () => createAppointmentDialog(loadAdminAppointments);

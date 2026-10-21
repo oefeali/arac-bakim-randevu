@@ -128,6 +128,7 @@ export async function loadMyAppointments() {
       ${data.content.length ? `<div class="acards">${data.content.map(apptCard).join("")}</div>` : emptyState(apptState.status ? "Bu duruma uygun randevu yok." : "Henüz randevunuz yok.", addBtn("emptyBook", "İlk randevumu al"))}
       <div id="apptPager"></div>`;
     $$(".pill", c).forEach((b) => (b.onclick = () => { apptState.status = b.dataset.st; apptState.page = 0; loadMyAppointments(); }));
+    $(".pill.active", c)?.scrollIntoView({ inline: "center", block: "nearest" }); // telefonda kaydırılan satırda seçili filtre görünür kalsın
     $("#addAppt").onclick = () => go("booking");
     const eb = $("#emptyBook"); if (eb) eb.onclick = () => go("booking");
     const pg = pager(data.pageNumber, data.totalPages, data.totalElements, (p) => { apptState.page = p; loadMyAppointments(); });

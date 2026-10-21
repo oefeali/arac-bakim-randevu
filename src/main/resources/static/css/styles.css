@@ -570,6 +570,10 @@ body.is-auth .page { min-height: 100vh; }
   .card-body { padding: 16px 18px 22px; }
   .card-head { padding: 18px; }
   .cal { padding: 14px; }
+  /* Filtre grupları tek satır, yana kaydırılır: liste ilk ekranda kalsın */
+  .pills { flex-wrap: nowrap; max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; }
+  .pills::-webkit-scrollbar { display: none; }
+  .pill { flex: none; }
 }
 
 /* ---------- Gizlilik / KVKK, tehlikeli bolge ---------- */
