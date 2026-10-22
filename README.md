@@ -59,27 +59,39 @@ Run it yourself or deploy your own copy (Render blueprint included): [docs/DEPLO
 
 ## Screenshots
 
-| Sign in (with guest button) | Guest account — customer home |
+| Landing page (signed out) | Sign in (with guest button) |
 |---|---|
-| ![Sign in](docs/screenshots/01-giris.png) | ![Guest home](docs/screenshots/15-misafir-ana-sayfa.png) |
+| ![Landing page](docs/screenshots/17-tanitim.png) | ![Sign in](docs/screenshots/01-giris.png) |
 
-| Admin management table | Guest account — vehicles |
+| Admin appointment table | Weekly mechanic calendar (Takvim) |
 |---|---|
-| ![Appointment management](docs/screenshots/03-yonetici-randevu-yonetimi.png) | ![Guest vehicles](docs/screenshots/16-misafir-araclarim.png) |
+| ![Appointment management](docs/screenshots/03-yonetici-randevu-yonetimi.png) | ![Weekly calendar](docs/screenshots/19-takvim.png) |
 
-| Customer home | My appointments |
+| Customer home with maintenance reminders | My appointments |
 |---|---|
 | ![Customer home](docs/screenshots/05-musteri-ana-sayfa.png) | ![My appointments](docs/screenshots/06-musteri-randevularim.png) |
 
-| My vehicles | Booking wizard |
+| Price breakdown and extra-work approval | Booking wizard — slots sized to the service |
 |---|---|
-| ![My vehicles](docs/screenshots/08-musteri-araclarim.png) | ![Booking](docs/screenshots/07-musteri-randevu-al.png) |
+| ![Price breakdown](docs/screenshots/20-ucret-dokumu.png) | ![Booking](docs/screenshots/07-musteri-randevu-al.png) |
 
-<details><summary>Phone layout (375 px), privacy / account deletion, Swagger</summary>
+| My vehicles | Guest — Servis Paneli (read-only admin view) |
+|---|---|
+| ![My vehicles](docs/screenshots/08-musteri-araclarim.png) | ![Service panel](docs/screenshots/18-servis-paneli.png) |
+
+| Guest account — customer home | Guest account — vehicles |
+|---|---|
+| ![Guest home](docs/screenshots/15-misafir-ana-sayfa.png) | ![Guest vehicles](docs/screenshots/16-misafir-araclarim.png) |
+
+<details><summary>Phone layout (375 px), reminders, users, privacy / account deletion, Swagger</summary>
 
 | Sign in | Customer home | Admin table → cards |
 |---|---|---|
 | <img src="docs/screenshots/14-mobil-giris.jpg" width="240"> | <img src="docs/screenshots/12-mobil-musteri-panel.jpg" width="240"> | <img src="docs/screenshots/13-mobil-randevu-yonetimi.jpg" width="240"> |
+
+| Maintenance & inspection reminders | Users (enable / temporary password) |
+|---|---|
+| ![Reminders](docs/screenshots/21-hatirlatma.png) | ![Users](docs/screenshots/04-yonetici-kullanicilar.png) |
 
 | Profile & delete account | Privacy / KVKK page | Swagger UI |
 |---|---|---|

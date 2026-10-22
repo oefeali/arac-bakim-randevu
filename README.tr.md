@@ -58,27 +58,39 @@ Kendiniz çalıştırabilir ya da kendi kopyanızı yayınlayabilirsiniz (Render
 
 ## Ekran görüntüleri
 
-| Giriş (misafir düğmesiyle) | Misafir hesabı — müşteri ana sayfası |
+| Tanıtım sayfası (girişsiz) | Giriş (misafir düğmesiyle) |
 |---|---|
-| ![Giriş](docs/screenshots/01-giris.png) | ![Misafir ana sayfa](docs/screenshots/15-misafir-ana-sayfa.png) |
+| ![Tanıtım sayfası](docs/screenshots/17-tanitim.png) | ![Giriş](docs/screenshots/01-giris.png) |
 
-| Yönetici randevu yönetimi | Misafir hesabı — araçlar |
+| Yönetici randevu tablosu | Haftalık usta takvimi (Takvim) |
 |---|---|
-| ![Randevu yönetimi](docs/screenshots/03-yonetici-randevu-yonetimi.png) | ![Misafir araçlar](docs/screenshots/16-misafir-araclarim.png) |
+| ![Randevu yönetimi](docs/screenshots/03-yonetici-randevu-yonetimi.png) | ![Haftalık takvim](docs/screenshots/19-takvim.png) |
 
-| Müşteri ana sayfası | Randevularım |
+| Bakım hatırlatmalı müşteri ana sayfası | Randevularım |
 |---|---|
 | ![Müşteri ana sayfa](docs/screenshots/05-musteri-ana-sayfa.png) | ![Randevularım](docs/screenshots/06-musteri-randevularim.png) |
 
-| Araçlarım | Randevu sihirbazı |
+| Ücret dökümü ve ek iş onayı | Randevu sihirbazı — hizmet süresine göre saatler |
 |---|---|
-| ![Araçlarım](docs/screenshots/08-musteri-araclarim.png) | ![Randevu al](docs/screenshots/07-musteri-randevu-al.png) |
+| ![Ücret dökümü](docs/screenshots/20-ucret-dokumu.png) | ![Randevu al](docs/screenshots/07-musteri-randevu-al.png) |
 
-<details><summary>Telefon düzeni (375 px), gizlilik / hesap silme, Swagger</summary>
+| Araçlarım | Misafir — Servis Paneli (salt okunur yönetici görünümü) |
+|---|---|
+| ![Araçlarım](docs/screenshots/08-musteri-araclarim.png) | ![Servis Paneli](docs/screenshots/18-servis-paneli.png) |
+
+| Misafir hesabı — müşteri ana sayfası | Misafir hesabı — araçlar |
+|---|---|
+| ![Misafir ana sayfa](docs/screenshots/15-misafir-ana-sayfa.png) | ![Misafir araçlar](docs/screenshots/16-misafir-araclarim.png) |
+
+<details><summary>Telefon düzeni (375 px), hatırlatmalar, kullanıcılar, gizlilik / hesap silme, Swagger</summary>
 
 | Giriş | Müşteri ana sayfa | Yönetici tablosu → kartlar |
 |---|---|---|
 | <img src="docs/screenshots/14-mobil-giris.jpg" width="240"> | <img src="docs/screenshots/12-mobil-musteri-panel.jpg" width="240"> | <img src="docs/screenshots/13-mobil-randevu-yonetimi.jpg" width="240"> |
+
+| Bakım ve muayene hatırlatmaları | Kullanıcılar (etkinleştirme / geçici parola) |
+|---|---|
+| ![Hatırlatmalar](docs/screenshots/21-hatirlatma.png) | ![Kullanıcılar](docs/screenshots/04-yonetici-kullanicilar.png) |
 
 | Profil ve hesap silme | Gizlilik / KVKK sayfası | Swagger UI |
 |---|---|---|
