@@ -360,7 +360,7 @@ textarea.input { resize: vertical; min-height: 90px; }
 .cal-day:hover:not(:disabled) { background: var(--soft); }
 .cal-day:disabled { color: var(--line-2); cursor: not-allowed; }
 .cal-day.sel { background: var(--accent); color: #fff; }
-.cal-day.empty { visibility: hidden; }
+.cal-day.empty { visibility: hidden; padding: 0; } /* genel .empty (boş durum) dolgusu takvim satırını şişirmesin */
 .slots { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 10px; }
 .slot { padding: 12px 0; text-align: center; border: 1px solid var(--line-2); border-radius: var(--r); background: #fff; color: var(--ink); font-family: inherit; font-size: 14px; cursor: pointer; transition: all .15s; }
 .slot:hover { border-color: var(--ink); }
