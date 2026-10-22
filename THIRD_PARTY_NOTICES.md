@@ -1,7 +1,8 @@
 # Third-party notices / Üçüncü taraf bileşenler
 
 AutoServis's own code is MIT-licensed (see [LICENSE](LICENSE)). The running application makes **no requests to third-party servers**
-(no CDN, no analytics, no web fonts): the user interface is plain JavaScript and CSS served by the application itself.
+(no CDN, no analytics, no external fonts): the user interface is plain JavaScript and CSS served by the application itself,
+including its one typeface (below).
 
 ## Java dependencies (resolved by Maven, keep their own licenses)
 
@@ -14,12 +15,19 @@ AutoServis's own code is MIT-licensed (see [LICENSE](LICENSE)). The running appl
 | springdoc-openapi, Swagger UI | Apache-2.0 |
 | Nimbus JOSE + JWT | Apache-2.0 |
 | H2 Database | MPL-2.0 / EPL-1.0 |
+| Jakarta Mail API, Eclipse Angus Mail (e-posta) | EPL-2.0 / GPL-2.0 with Classpath Exception |
 | MySQL Connector/J | GPL-2.0 **with the Universal FOSS Exception** |
 | Lombok | MIT |
 | JUnit, Mockito, AssertJ, Spring Test | EPL-2.0 / MIT / Apache-2.0 |
 | JaCoCo | EPL-2.0 |
 
 The full, current list: `./mvnw dependency:list`.
+
+## Typeface
+
+| Files | Origin | Licence |
+|---|---|---|
+| `static/fonts/archivo-latin-wght-normal.woff2`, `archivo-latin-ext-wght-normal.woff2` | [Archivo](https://github.com/Omnibus-Type/Archivo) by Omnibus-Type (variable weight, Latin + Latin Extended subsets as packaged by Fontsource) | SIL Open Font License 1.1 — [`static/fonts/OFL.txt`](src/main/resources/static/fonts/OFL.txt) |
 
 ## Images
 

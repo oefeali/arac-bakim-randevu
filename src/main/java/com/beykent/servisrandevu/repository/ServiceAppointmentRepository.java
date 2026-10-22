@@ -28,9 +28,6 @@ import java.util.Optional;
  * <p>{@link JpaSpecificationExecutor} ile dinamik filtreleme yapilir. Listeleme metotlari
  * arac, arac sahibi ve ustayi tek sorguda getirir ({@link EntityGraph}); boylece kart basina
  * ek sorgu (N+1) atilmaz.
- *
- * <p>Cakisma sorgularinda {@code excludeId} her zaman dolu verilir (yeni kayit icin {@code -1});
- * boylece "kendi kaydi haric" kontrolu tek sorguyla, null parametre belirsizligi olmadan yapilir.
  */
 @Repository
 public interface ServiceAppointmentRepository
@@ -55,49 +52,15 @@ public interface ServiceAppointmentRepository
 
     // ---------------- Cakisma / kapasite kontrolleri (IPTAL edilenler yer tutmaz) ----------------
 
-    /** Ayni arac icin ayni tarih/saatte iptal disi baska randevu var mi? */
+    /**
+     * Baslangici [from, to) araliginda olan iptal disi randevular. Cok dilimli islerin kesisimi Java'da hesaplanir
+     * ({@code WorkshopSchedule}); cagiran {@code from}'u en uzun isin suresi kadar geriden verir.
+     */
     @Query("""
-            select count(a) > 0 from ServiceAppointment a
-            where a.vehicle.id = :vehicleId and a.appointmentDate = :date
-              and a.status <> com.beykent.servisrandevu.enums.AppointmentStatus.IPTAL
-              and a.id <> :excludeId""")
-    boolean existsVehicleBusy(@Param("vehicleId") Long vehicleId,
-                              @Param("date") LocalDateTime date,
-                              @Param("excludeId") Long excludeId);
-
-    /** Ayni usta icin ayni tarih/saatte iptal disi baska randevu var mi? */
-    @Query("""
-            select count(a) > 0 from ServiceAppointment a
-            where a.mechanic.id = :mechanicId and a.appointmentDate = :date
-              and a.status <> com.beykent.servisrandevu.enums.AppointmentStatus.IPTAL
-              and a.id <> :excludeId""")
-    boolean existsMechanicBusy(@Param("mechanicId") Long mechanicId,
-                               @Param("date") LocalDateTime date,
-                               @Param("excludeId") Long excludeId);
-
-    /** Bir saat diliminde (iptal disi) kac randevu var? Kapasite kontrolu icin. */
-    @Query("""
-            select count(a) from ServiceAppointment a
-            where a.appointmentDate = :date
-              and a.status <> com.beykent.servisrandevu.enums.AppointmentStatus.IPTAL
-              and a.id <> :excludeId""")
-    long countTakenAt(@Param("date") LocalDateTime date, @Param("excludeId") Long excludeId);
-
-    /** Bir gun araligindaki iptal disi randevu tarihleri (slot doluluk hesabi icin). */
-    @Query("""
-            select a.appointmentDate from ServiceAppointment a
+            select a from ServiceAppointment a
             where a.appointmentDate >= :from and a.appointmentDate < :to
               and a.status <> com.beykent.servisrandevu.enums.AppointmentStatus.IPTAL""")
-    List<LocalDateTime> findTakenDates(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
-
-    /** Bir aracin belirtilen saatte iptal disi randevusu var mi? (slot ekraninda "arac mesgul") */
-    @Query("""
-            select a.appointmentDate from ServiceAppointment a
-            where a.vehicle.id = :vehicleId and a.appointmentDate >= :from and a.appointmentDate < :to
-              and a.status <> com.beykent.servisrandevu.enums.AppointmentStatus.IPTAL""")
-    List<LocalDateTime> findVehicleTakenDates(@Param("vehicleId") Long vehicleId,
-                                              @Param("from") LocalDateTime from,
-                                              @Param("to") LocalDateTime to);
+    List<ServiceAppointment> findActiveStartingBetween(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
 
     // ---------------- Silme korumalari ----------------
 
@@ -120,6 +83,34 @@ public interface ServiceAppointmentRepository
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("update ServiceAppointment a set a.mechanic = null where a.mechanic.id = :mechanicId")
     void unassignMechanic(@Param("mechanicId") Long mechanicId);
+
+    /**
+     * {@code cutoff} oncesine ait, hala BEKLEMEDE olan talepleri IPTAL eder (not bossa {@code note} yazilir).
+     * Toplu guncelleme {@code @UpdateTimestamp}'i tetiklemedigi icin {@code updatedAt} elle verilir.
+     */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("""
+            update ServiceAppointment a
+               set a.status = com.beykent.servisrandevu.enums.AppointmentStatus.IPTAL,
+                   a.adminNote = coalesce(a.adminNote, :note),
+                   a.updatedAt = :now
+             where a.status = com.beykent.servisrandevu.enums.AppointmentStatus.BEKLEMEDE
+               and a.appointmentDate < :cutoff""")
+    int cancelStalePending(@Param("cutoff") LocalDateTime cutoff, @Param("note") String note,
+                           @Param("now") LocalDateTime now);
+
+    /**
+     * Demo otomatik onayi icin: yalnizca MISAFIR hesaplarina ait, {@code cutoff}'tan once acilmis ve saati henuz gelmemis
+     * bekleyen talepler (kimlik listesi; her biri kilit altinda yeniden okunur).
+     */
+    @Query("""
+            select a.id from ServiceAppointment a
+            where a.status = com.beykent.servisrandevu.enums.AppointmentStatus.BEKLEMEDE
+              and a.createdAt < :cutoff and a.appointmentDate > :now
+              and exists (select u.id from AppUser u where u.customer = a.vehicle.customer and u.guest = true)
+            order by a.createdAt""")
+    List<Long> findGuestPendingIdsCreatedBefore(@Param("cutoff") LocalDateTime cutoff, @Param("now") LocalDateTime now,
+                                                Pageable page);
 
     // ---------------- Istatistik ----------------
 
@@ -148,4 +139,11 @@ public interface ServiceAppointmentRepository
             group by a.mechanic.id""")
     List<Object[]> countActiveByMechanic(@Param("statuses") Collection<AppointmentStatus> statuses,
                                          @Param("from") LocalDateTime from);
+
+    /** Hatirlatma bekleyen onayli randevular ({@code from} <= saat < {@code to}); musteri ve usta ayni sorguda gelir. */
+    @Query("""
+            select a from ServiceAppointment a join fetch a.vehicle v join fetch v.customer left join fetch a.mechanic
+            where a.status = com.beykent.servisrandevu.enums.AppointmentStatus.ONAYLANDI
+              and a.reminderSentAt is null and a.appointmentDate >= :from and a.appointmentDate < :to""")
+    List<ServiceAppointment> findDueForReminder(@Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
 }

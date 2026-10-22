@@ -24,10 +24,18 @@ public class ServiceAppointmentResponse {
 
     private Long id;
     private LocalDateTime appointmentDate;
+    /** Hesaplanan bitis: son kaplanan dilimin sonu (hizmet suresine gore). */
+    private LocalDateTime endDate;
     private ServiceType serviceType;
     private AppointmentStatus status;
     private String description;
     private BigDecimal estimatedCost;
+
+    /** Nihai ucret: onayli is kalemlerinin toplami; kalem yoksa null. */
+    private BigDecimal finalCost;
+
+    /** Musteri onayi bekleyen ek is kalemi sayisi. */
+    private int pendingItemCount;
 
     /** Yoneticinin musteriye gorunen notu. */
     private String adminNote;

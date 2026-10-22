@@ -7,6 +7,7 @@ import com.beykent.servisrandevu.dto.response.PageResponse;
 import com.beykent.servisrandevu.dto.response.ServiceAppointmentResponse;
 import com.beykent.servisrandevu.dto.response.SlotsResponse;
 import com.beykent.servisrandevu.enums.AppointmentStatus;
+import com.beykent.servisrandevu.enums.ServiceType;
 import org.springframework.data.domain.Pageable;
 
 import java.time.LocalDate;
@@ -53,6 +54,32 @@ public interface ServiceAppointmentService {
     /** Yonetici: yalnizca BEKLEMEDE veya IPTAL randevu silinebilir. */
     void delete(Long id);
 
-    /** Bir gunun saat dilimleri ve doluluk durumu. {@code vehicleId} verilirse arac cakismasi da isaretlenir. */
-    SlotsResponse getSlots(LocalDate date, Long vehicleId);
+    /**
+     * Bir gunun baslangic saatleri ve doluluk durumu; her saat, {@code serviceType} isinin kaplayacagi tum dilimlere gore
+     * isaretlenir (null = 1 dilim). {@code vehicleId} verilirse arac cakismasi, {@code appointmentId} verilirse o randevu
+     * (duzenlenen) yok sayilir; ikisi de erisim denetiminden gecer (baskasininki 404).
+     */
+    SlotsResponse getSlots(LocalDate date, Long vehicleId, ServiceType serviceType, Long appointmentId);
+
+    /**
+     * Randevu gunu gecmis ama hic onaylanmamis (BEKLEMEDE) talepleri IPTAL eder; var olan not korunur.
+     * Kullanici baglami gerektirmez (zamanlanmis is cagirir).
+     *
+     * @return iptal edilen talep sayisi
+     */
+    int expireStalePending();
+
+    /**
+     * "Takvime ekle": randevunun iCalendar (.ics) metni. Sahiplik kurali digerleriyle ayni (baskasinin randevusu 404);
+     * yalnizca BEKLEMEDE ve ONAYLANDI randevular icin uretilir (digerleri 409).
+     */
+    String calendar(Long id);
+
+    /**
+     * Onayli ve 24 saat icinde baslayacak, hatirlatmasi henuz uretilmemis randevular icin hatirlatma e-postasi yayinlar ve
+     * randevuyu isaretler (bir kez). Kullanici baglami gerektirmez (zamanlanmis is cagirir).
+     *
+     * @return hatirlatma uretilen randevu sayisi
+     */
+    int sendDueReminders();
 }

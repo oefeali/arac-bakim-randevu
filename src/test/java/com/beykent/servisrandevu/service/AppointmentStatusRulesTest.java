@@ -113,6 +113,85 @@ class AppointmentStatusRulesTest extends AppointmentServiceTestBase {
         assertThat(r.getStatus()).isEqualTo(AppointmentStatus.DEVAM_EDIYOR);
     }
 
+    // ---------------- zaman kurallari: gecmise onay, gelmedi, iptal son suresi ----------------
+
+    @Test
+    @DisplayName("yonetici: gunu gecmis randevu onaylanamaz")
+    void approvePastDayRejected() {
+        asAdmin();
+        when(appointmentRepository.findByIdForUpdate(5L))
+                .thenReturn(Optional.of(existingAt(AppointmentStatus.BEKLEMEDE, NOW.minusDays(1).withHour(10))));
+        assertThatThrownBy(() -> service.updateStatus(5L, new AppointmentStatusUpdateRequest(AppointmentStatus.ONAYLANDI)))
+                .isInstanceOf(BusinessRuleException.class).hasMessageContaining("Tarihi geçmiş");
+        verify(appointmentRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("yonetici: ayni gun saati gecmis randevu onaylanabilir (musteri kapida)")
+    void approveSameDayPastHourAllowed() {
+        asAdmin();
+        when(appointmentRepository.findByIdForUpdate(5L))
+                .thenReturn(Optional.of(existingAt(AppointmentStatus.BEKLEMEDE, NOW.withHour(7))));
+        assertThat(service.updateStatus(5L, new AppointmentStatusUpdateRequest(AppointmentStatus.ONAYLANDI)).getStatus())
+                .isEqualTo(AppointmentStatus.ONAYLANDI);
+    }
+
+    @Test
+    @DisplayName("yonetici: randevu saati gelmeden 'Gelmedi' isaretlenemez")
+    void noShowBeforeTimeRejected() {
+        asAdmin();
+        when(appointmentRepository.findByIdForUpdate(5L)).thenReturn(Optional.of(existing(AppointmentStatus.ONAYLANDI)));
+        assertThatThrownBy(() -> service.updateStatus(5L, new AppointmentStatusUpdateRequest(AppointmentStatus.GELMEDI)))
+                .isInstanceOf(BusinessRuleException.class).hasMessageContaining("saati gelmeden");
+    }
+
+    @Test
+    @DisplayName("yonetici: saati gecmis onayli randevu 'Gelmedi' olur")
+    void noShowAfterTime() {
+        asAdmin();
+        when(appointmentRepository.findByIdForUpdate(5L))
+                .thenReturn(Optional.of(existingAt(AppointmentStatus.ONAYLANDI, NOW.minusDays(1).withHour(10))));
+        assertThat(service.updateStatus(5L, new AppointmentStatusUpdateRequest(AppointmentStatus.GELMEDI)).getStatus())
+                .isEqualTo(AppointmentStatus.GELMEDI);
+    }
+
+    @Test
+    @DisplayName("musteri: onayli randevuyu saatine 2 saatten az kala iptal edemez")
+    void customerCancelApprovedWithinCutoffRejected() {
+        asCustomer(10L);
+        when(appointmentRepository.findByIdForUpdate(5L))
+                .thenReturn(Optional.of(existingAt(AppointmentStatus.ONAYLANDI, NOW.plusHours(1))));
+        assertThatThrownBy(() -> service.updateStatus(5L, new AppointmentStatusUpdateRequest(AppointmentStatus.IPTAL)))
+                .isInstanceOf(BusinessRuleException.class).hasMessageContaining("2 saatten az");
+        verify(appointmentRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("musteri: henuz onaylanmamis talebini son anda da iptal edebilir")
+    void customerCancelPendingWithinCutoffAllowed() {
+        asCustomer(10L);
+        when(appointmentRepository.findByIdForUpdate(5L))
+                .thenReturn(Optional.of(existingAt(AppointmentStatus.BEKLEMEDE, NOW.plusHours(1))));
+        assertThat(service.updateStatus(5L, new AppointmentStatusUpdateRequest(AppointmentStatus.IPTAL)).getStatus())
+                .isEqualTo(AppointmentStatus.IPTAL);
+    }
+
+    @Test
+    @DisplayName("yonetici: son sure kuralina tabi degildir")
+    void adminCancelWithinCutoffAllowed() {
+        asAdmin();
+        when(appointmentRepository.findByIdForUpdate(5L))
+                .thenReturn(Optional.of(existingAt(AppointmentStatus.ONAYLANDI, NOW.plusHours(1))));
+        assertThat(service.updateStatus(5L, new AppointmentStatusUpdateRequest(AppointmentStatus.IPTAL)).getStatus())
+                .isEqualTo(AppointmentStatus.IPTAL);
+    }
+
+    private ServiceAppointment existingAt(AppointmentStatus status, LocalDateTime when) {
+        ServiceAppointment a = existing(status);
+        a.setAppointmentDate(when);
+        return a;
+    }
+
     // ---------------- update / manage / delete ----------------
 
     @Test
@@ -134,7 +213,8 @@ class AppointmentStatusRulesTest extends AppointmentServiceTestBase {
         ServiceAppointmentResponse r = service.update(5L, request(newTime));
 
         assertThat(r.getAppointmentDate()).isEqualTo(newTime);
-        verify(appointmentRepository).existsVehicleBusy(1L, newTime, 5L); // kendi kaydi haric
+        // yeni saatin dilimleri cevresindeki isler sorgulandi (kendi kaydi haric tutulur)
+        verify(appointmentRepository).findActiveStartingBetween(any(), any());
     }
 
     @Test

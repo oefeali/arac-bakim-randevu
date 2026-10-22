@@ -29,6 +29,13 @@ class RoleAccessIntegrationTest extends AbstractIntegrationTest {
     // ---------------- yonetici alanlari musteriye kapali ----------------
 
     @Test
+    @DisplayName("anonim: arayuzun kendi yazi tipi dosyalari girissiz yuklenir (giris ekrani da kullanir)")
+    void fontsArePublic() throws Exception {
+        mvc.perform(get("/fonts/archivo-latin-wght-normal.woff2")).andExpect(status().isOk());
+        mvc.perform(get("/fonts/archivo-latin-ext-wght-normal.woff2")).andExpect(status().isOk());
+    }
+
+    @Test
     @DisplayName("musteri: yonetici uc noktalari 403 (musteriler, ustalar, istatistik, kullanicilar)")
     void customerCannotUseAdminEndpoints() throws Exception {
         String token = registerCustomer().token();

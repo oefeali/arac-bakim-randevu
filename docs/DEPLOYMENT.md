@@ -88,12 +88,31 @@ java -jar target/servis-randevu-*.jar
 | `PORT` | Dinlenecek port (Render/Heroku verir; varsayılan `8080`) |
 | `JAVA_OPTS` | JVM bayrakları (Docker imajı; varsayılan `-XX:MaxRAMPercentage=75`) |
 | `SITE_NAME` / `SITE_CONTACT_EMAIL` | Gizlilik/KVKK sayfasında görünen veri sorumlusu bilgisi |
+| `SITE_ADDRESS` / `SITE_PHONE` | Tanıtım sayfasındaki adres ve telefon (boşsa satır gösterilmez) |
+| `GUEST_AUTO_APPROVE_SECONDS` | Demoda misafir talebinin otomatik onay gecikmesi (varsayılan `45`, `-1` kapalı) |
+| `MAIL_HOST` | SMTP sunucusu. **Boşsa hiçbir e-posta gönderilmez**; iletiler (parola sıfırlama bağlantısı dâhil) yalnızca sunucu loguna yazılır |
+| `MAIL_PORT` / `MAIL_USERNAME` / `MAIL_PASSWORD` | SMTP portu (varsayılan `587`) ve kimlik bilgileri |
+| `MAIL_FROM` | Gönderen adresi (varsayılan `MAIL_USERNAME`) |
+| `MAIL_SMTP_AUTH` / `MAIL_STARTTLS` | SMTP kimlik doğrulama ve STARTTLS (varsayılan ikisi de `true`; 465 portu için `spring.mail.properties.mail.smtp.ssl.enable=true` verin) |
+| `APP_BASE_URL` | E-postadaki bağlantıların taban adresi, sonda `/` olmadan (ör. `https://autoservis-randevu.onrender.com`). `Host` başlığından **üretilmez** |
 | `SWAGGER_ENABLED` | `false` → OpenAPI/Swagger kapanır (gerçek üretimde önerilir) |
 | `GUEST_LOGIN_ENABLED` | Misafir girişi (varsayılan `false`; `demo` profilinde `true`) |
 | `GUEST_TTL_HOURS` / `GUEST_MAX_ACTIVE` / `GUEST_MAX_PER_HOUR_PER_IP` | Misafir ömrü (6), eşzamanlı tavan (150), IP başına saatlik oturum (5) |
 | `app.security.*` | Giriş/kayıt/yükleme sınırları, IP başına dakikalık giriş tavanı, JSON gövde sınırı |
 | `app.demo.*` | Misafir kotaları (araç, aktif randevu), oturum süresi |
 | `app.booking.*` | Çalışma saati, dilim, öğle arası, kapalı günler, azami ileri gün |
+| `app.mail.reminders-enabled` | Onaylı randevuya 24 saat kala hatırlatma işi (varsayılan `true`) |
+
+### E-posta (opsiyonel)
+
+E-posta bildirimleri (randevu onaylandı, 24 saat kala hatırlatma, aracınız hazır) ve "parolamı unuttum" bağlantısı için bir SMTP hesabı gerekir.
+Ayarlanmazsa uygulama normal çalışır; iletiler loga `E-posta (SMTP ayarli degil, GONDERILMEDI)` satırıyla yazılır (alıcı maskeli). Bu durumda
+parola sıfırlama bağlantısı **yalnızca log erişimi olan işletmeci** tarafından görülebilir; müşteriler için asıl yol yöneticinin verdiği geçici parolasıdır.
+SMTP hatası (yanlış parola, ulaşılamayan sunucu) isteği bozmaz, loga `E-posta gonderilemedi` yazılır; `/actuator/health` SMTP'ye bakmaz.
+Demo misafirlerine (`@misafir.invalid`) hiçbir zaman e-posta gönderilmez.
+
+> **Doğrulanmadı:** bazı ücretsiz barındırma planları giden SMTP portlarını (25/465/587) engelleyebilir. Render'da gerçek gönderim bu sürümde
+> denenmedi; engelliyse HTTP API'li bir e-posta servisi gerekir (yol haritası).
 
 ## Ters vekil (nginx, bulut yük dengeleyici) ve istemci IP'si
 
@@ -112,6 +131,21 @@ Hesap bazlı tavan (20 hata) vekil zincirinden bağımsız olarak her zaman koru
 - Şema `ddl-auto=update` ile **otomatik genişler** (yeni tablo/sütun eklenir, veri korunur). Eski şemalı bir veritabanıyla yükseltme **denenmiştir** (mevcut veriler korundu). Sütun silme/yeniden adlandırma otomatik yapılmaz; sürümlü migration (Flyway) yol haritasındadır.
 - Eski kayıtlarda `created_at` boş olabilir (arayüz bunu "—" gösterir).
 - `users.guest` sütunu `false` varsayılanıyla eklenir; eski örnek araç fotoğraf adresleri (`/img/cars/cNN.jpg`) ilk açılışta yeni SVG adreslerine (`cNN.svg`) çevrilir.
+- **1.2.0 (`GELMEDI` durumu):** Hibernate, `service_appointments.status` sütununu ilk oluştururken izinli değerleri sabitler (H2: CHECK kısıtı ya da
+  ENUM, MySQL: `enum(...)`) ve `ddl-auto=update` yeni değeri eklemez. Uygulama açılırken `AppointmentStatusColumnMigration` eski listeyi bir kez
+  kaldırır (H2'de kısıt silinir / ENUM `varchar(20)` olur; MySQL'de `enum` → `varchar(20)`); log'da `service_appointments.status: …` satırı görünür.
+  Göç başarısız olursa uygulama yine açılır, yalnızca "Gelmedi" işaretleme hata verir; MySQL'de elle düzeltme:
+  `ALTER TABLE service_appointments MODIFY status VARCHAR(20) NOT NULL;`
+- Onaylanmamış eski talepler ilk açılıştan ~1 dakika sonra otomatik iptal edilir (eski veritabanında log'da adet yazılır).
+- **1.4.0 (hatırlatma, e-posta, parola kurtarma):** yeni sütunlar `ddl-auto=update` ile eklenir, elle göç gerekmez: `vehicles.inspection_date`,
+  `next_service_date`, `next_service_mileage`, `service_appointments.reminder_sent_at`, `users.reset_token_hash`, `reset_token_expires_at` (hepsi boş
+  olabilir) ve `users.must_change_password` (`false` varsayılanıyla). Enum sütunlarına dokunulmadı. Mevcut bir H2 dosya veritabanında denendi.
+  Yükseltmeden sonra ilk hatırlatma turu ~2 dakika sonra çalışır: önümüzdeki 24 saatteki onaylı randevular için bir kez hatırlatma üretilir.
+- **1.5.0 (hizmet süresi, iş kalemleri, takvim):** yalnızca **yeni tablo** `appointment_items` eklenir (`ddl-auto=update`); mevcut tablolara sütun
+  ya da enum değeri eklenmez, elle göç gerekmez. Mevcut bir H2 dosya veritabanında açılış denendi. **Davranış değişikliği:** kapasite artık hizmet
+  süresine göre hesaplanır (bakım 2 saat, kaporta 2 iş günü). Eski randevular yeni süreyle değerlendirilir; bu yüzden geçmişte kabul edilmiş üst üste
+  binen işler takvimde yan yana görünebilir (silinmez, yalnızca yeni randevu o dilimlere alınamaz). Uygulama açılırken birkaç saniye `/api/**`
+  istekleri `503 + Retry-After: 5` alır; tarayıcı arayüzü bekleyip yeniden dener, sağlık ucu (`/actuator/health`) etkilenmez.
 
 ## Sağlık ve izleme
 

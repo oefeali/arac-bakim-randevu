@@ -6,10 +6,62 @@ export const API = "/api/v1";
 export const PAGE_SIZE = 9;
 
 export const SERVICE_LABEL = { PERIYODIK_BAKIM: "Periyodik Bakım", ARIZA: "Arıza", LASTIK: "Lastik", KAPORTA: "Kaporta", MUAYENE: "Muayene" };
-export const STATUS_LABEL = { BEKLEMEDE: "Beklemede", ONAYLANDI: "Onaylandı", DEVAM_EDIYOR: "Devam Ediyor", TAMAMLANDI: "Tamamlandı", IPTAL: "İptal" };
-export const STATUS_ORDER = ["BEKLEMEDE", "ONAYLANDI", "DEVAM_EDIYOR", "TAMAMLANDI", "IPTAL"];
+/** Hizmet kataloğu: tanıtım sayfası ve randevu sihirbazı aynı bilgiyi gösterir (demo onay ücretleri bu aralıklardadır).
+    shortcut: fiyatlar ön yüzde sabit; servis kendi fiyatlarını yönetecekse sunucuya (app.site) taşınmalı. */
+export const SERVICES = {
+  PERIYODIK_BAKIM: { icon: "wrench", desc: "Yağ, filtre ve genel kontrol; üretici bakım aralıklarına uygun.", time: "2 saat", price: "2.500–4.500 ₺" },
+  ARIZA: { icon: "alert", desc: "Arıza tespiti; onarım ücreti tespitten sonra onayınıza sunulur.", time: "1 saat (tespit)", price: "Tespit 750 ₺" },
+  LASTIK: { icon: "disc", desc: "Lastik değişimi (lastik bedeli dahil), balans ve rot ayarı.", time: "1 saat", price: "1.000–9.000 ₺" },
+  KAPORTA: { icon: "droplet", desc: "Çizik onarımı, boya rötuş ve gövde işlemleri.", time: "2 iş günü", price: "3.000 ₺'den" },
+  MUAYENE: { icon: "clipboard", desc: "Araç muayenesi öncesi eksiksiz kontrol.", time: "1 saat", price: "1.000–1.500 ₺" },
+};
+/** Hizmete uygun usta uzmanlıkları: sunucudaki ServiceType.specialties ile aynı (yalnızca öneri; atama serbest). */
+export const SPECIALTIES = { PERIYODIK_BAKIM: ["motor", "mekanik"], ARIZA: ["motor", "elektrik", "mekanik"], LASTIK: ["lastik"], KAPORTA: ["kaporta", "boya"], MUAYENE: ["mekanik", "motor"] };
+export const matchesSpecialty = (type, spec) => !!spec && (SPECIALTIES[type] || []).some((k) => String(spec).toLocaleLowerCase("tr").includes(k));
+export const ITEM_KIND_LABEL = { PARCA: "Parça", ISCILIK: "İşçilik" };
+export const ITEM_STATUS = { ONAYLANDI: ["Onaylı", "st-tamamlandi"], ONAY_BEKLIYOR: ["Onayınız bekleniyor", "st-beklemede"], REDDEDILDI: ["Reddedildi", "st-iptal"] };
+export const itemBadge = (st, adminView = false) => { const [l, c] = ITEM_STATUS[st] || [st, ""]; return `<span class="badge ${c}">${esc(adminView && st === "ONAY_BEKLIYOR" ? "Müşteri onayı bekliyor" : l)}</span>`; };
+/** Kalem tutarı: kuruşlu gösterim (toplamlar dahil). */
+export const money2 = (v) => (v == null ? "—" : new Intl.NumberFormat("tr-TR", { style: "currency", currency: "TRY", minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(v));
+/** Saat aralığı metni: "09:00–11:00" ya da çok günlük işte "Sal 09:00 → Çar 18:00". */
+const hhmm = (iso) => iso.slice(11, 16);
+const shortDay = (iso) => new Date(iso).toLocaleDateString("tr-TR", { weekday: "short", day: "numeric", month: "short" });
+export function spanText(startIso, endIso) {
+  if (!endIso) return hhmm(startIso);
+  if (startIso.slice(0, 10) === endIso.slice(0, 10)) return `${hhmm(startIso)}–${hhmm(endIso)}`;
+  return `${shortDay(startIso)} ${hhmm(startIso)} → ${shortDay(endIso)} ${hhmm(endIso)}`;
+}
+/** Bitiş: aynı gündeyse yalnızca saat, değilse gün + saat. */
+export const endText = (startIso, endIso) => (startIso.slice(0, 10) === endIso.slice(0, 10) ? hhmm(endIso) : `${shortDay(endIso)} ${hhmm(endIso)}`);
+export const STATUS_LABEL = { BEKLEMEDE: "Beklemede", ONAYLANDI: "Onaylandı", DEVAM_EDIYOR: "Devam Ediyor", TAMAMLANDI: "Tamamlandı", IPTAL: "İptal", GELMEDI: "Gelmedi" };
+export const STATUS_ORDER = ["BEKLEMEDE", "ONAYLANDI", "DEVAM_EDIYOR", "TAMAMLANDI", "IPTAL", "GELMEDI"];
 /** Sunucudaki durum makinesinin aynası (yalnızca buton göstermek için; asıl kural sunucudadır). */
-export const STATUS_FLOW = { BEKLEMEDE: ["ONAYLANDI", "IPTAL"], ONAYLANDI: ["DEVAM_EDIYOR", "IPTAL"], DEVAM_EDIYOR: ["TAMAMLANDI", "IPTAL"], TAMAMLANDI: [], IPTAL: [] };
+export const STATUS_FLOW = { BEKLEMEDE: ["ONAYLANDI", "IPTAL"], ONAYLANDI: ["DEVAM_EDIYOR", "GELMEDI", "IPTAL"], DEVAM_EDIYOR: ["TAMAMLANDI", "IPTAL"], TAMAMLANDI: [], IPTAL: [], GELMEDI: [] };
+/** Randevu saati geldi/geçti mi? (tarayıcı saatiyle; asıl kural sunucuda) */
+export const isPast = (iso) => new Date(iso).getTime() <= Date.now();
+/** "Yaklaşıyor" eşiği: sunucudaki AdminServiceImpl.REMINDER_DAYS ile aynı. */
+export const REMINDER_DAYS = 30;
+export const REMINDER_KM = 1000;
+const dayDiff = (iso) => { const [y, m, d] = iso.split("-").map(Number); const t = new Date(); return Math.round((new Date(y, m - 1, d) - new Date(t.getFullYear(), t.getMonth(), t.getDate())) / 864e5); };
+/** Aracın yaklaşan/geciken muayene ve bakım uyarıları: [{ text, overdue, days }], en acil önce. */
+export function vehicleReminders(v) {
+  const out = [];
+  const byDate = (iso, what) => {
+    if (!iso) return;
+    const n = dayDiff(iso);
+    if (n < 0) out.push({ text: `${what} ${-n} gün gecikti`, overdue: true, days: n });
+    else if (n <= REMINDER_DAYS) out.push({ text: n === 0 ? `${what} bugün` : `${what} ${n} gün içinde`, overdue: false, days: n });
+  };
+  byDate(v.inspectionDate, "Muayene");
+  byDate(v.nextServiceDate, "Bakım");
+  if (v.nextServiceMileage != null && v.mileage != null) {
+    const left = v.nextServiceMileage - v.mileage;
+    if (left <= 0) out.push({ text: "Bakım kilometresi geçti", overdue: true, days: -1 });
+    else if (left <= REMINDER_KM) out.push({ text: `Bakıma ${left.toLocaleString("tr-TR")} km kaldı`, overdue: false, days: 0 });
+  }
+  return out.sort((x, y) => x.days - y.days);
+}
+export const reminderBadge = (r) => `<span class="badge ${r.overdue ? "st-iptal" : "st-beklemede"}">${esc(r.text)}</span>`;
 export const MONTHS = ["Oca", "Şub", "Mar", "Nis", "May", "Haz", "Tem", "Ağu", "Eyl", "Eki", "Kas", "Ara"];
 
 /* ---------- SVG ikonlar (Feather tarzı) ---------- */
@@ -100,8 +152,13 @@ export async function api(method, path, body, opts = {}) {
   const init = { method, headers };
   if (body !== undefined) { headers["Content-Type"] = "application/json"; init.body = JSON.stringify(body); }
   let res;
-  try { res = await fetch(API + path, init); }
-  catch (_) { const e = new Error("Sunucuya ulaşılamadı. Bağlantınızı kontrol edin."); e.status = 0; throw e; }
+  for (let attempt = 0; ; attempt++) {
+    try { res = await fetch(API + path, init); }
+    catch (_) { const e = new Error("Sunucuya ulaşılamadı. Bağlantınızı kontrol edin."); e.status = 0; throw e; }
+    if (res.status !== 503 || attempt >= 3) break;
+    // sunucu açılıyor (StartupGateFilter): istek işlenmedi, Retry-After kadar bekleyip güvenle yeniden denenir
+    await new Promise((r) => setTimeout(r, Math.min(Number(res.headers.get("Retry-After")) || 2, 5) * 1000));
+  }
   let data = null;
   if (res.status !== 204) { try { data = await res.json(); } catch (_) { /* gövde yok */ } }
   if (!res.ok) {
@@ -130,6 +187,21 @@ export async function uploadImage(file) {
   if (res.status === 401) onUnauthorized();
   if (!res.ok) throw new Error(data.message || "Yükleme başarısız");
   return data.url;
+}
+
+/** Kimlik doğrulamalı dosya indirme (ör. .ics): bağlantı Authorization başlığı taşıyamadığı için fetch + blob. */
+export async function downloadFile(path, filename) {
+  const token = getToken();
+  const res = await fetch(API + path, { headers: token ? { Authorization: "Bearer " + token } : {} });
+  if (!res.ok) {
+    if (res.status === 401) onUnauthorized();
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.message || "İndirme başarısız");
+  }
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement("a");
+  a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 /* ---------- Toast ---------- */
@@ -291,8 +363,8 @@ export function wireCombo(id, source, opts = {}) {
 }
 
 /* ---------- Sayfa bileşenleri ---------- */
-export function viewHead(micro, title, btnId, btnLabel) {
-  return `<div class="head-row"><div class="section-head"><span class="micro">${esc(micro)}</span><h1>${esc(title)}</h1></div>${btnId ? `<button class="btn btn-primary" id="${btnId}">${icon("plus", 16)} ${esc(btnLabel)}</button>` : ""}</div>`;
+export function viewHead(title, btnId, btnLabel) {
+  return `<div class="head-row"><div class="section-head"><h1>${esc(title)}</h1></div>${btnId ? `<button class="btn btn-primary" id="${btnId}">${icon("plus", 16)} ${esc(btnLabel)}</button>` : ""}</div>`;
 }
 export const skeleton = (tall) => `<div class="skeleton-grid" aria-busy="true" aria-label="Yükleniyor">${Array.from({ length: 6 }).map(() => `<div class="sk ${tall ? "tall" : ""}"></div>`).join("")}</div>`;
 export const emptyState = (txt, btn) => `<div class="empty">${icon("inbox", 46)}<p>${esc(txt)}</p>${btn || ""}</div>`;

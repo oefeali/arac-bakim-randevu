@@ -44,7 +44,8 @@ public class JwtAuthConverter implements Converter<Jwt, AbstractAuthenticationTo
             throw new DisabledException("Hesap devre disi.");
         }
         Long customerId = user.getCustomer() != null ? user.getCustomer().getId() : null;
-        AuthUser principal = new AuthUser(user.getId(), user.getEmail(), user.getRole(), customerId, user.isGuest());
+        AuthUser principal = new AuthUser(user.getId(), user.getEmail(), user.getRole(), customerId, user.isGuest(),
+                user.isMustChangePassword());
         return new UsernamePasswordAuthenticationToken(
                 principal, jwt, List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole().name())));
     }

@@ -3,6 +3,129 @@
 All notable changes are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project
 uses [Semantic Versioning](https://semver.org/). *(Türkçe özet her sürümün başındadır.)*
 
+## [1.5.0] — 2026-10-21
+
+**TR:** "Atölyenin gerçek zamanı" paketi: hizmete göre süre (bakım 2 saat, kaporta 2 iş günü) ve tüm dilimlerde kapasite / usta / araç
+denetimi, uzmanlığa göre usta önerisi, yöneticiye haftalık usta × gün takvimi, iş kalemleri ve müşterinin ek iş onayı (nihai ücret). Ayrıca demo
+profilinde soğuk başlangıçta uygulamayı düşürebilen açılış hatası düzeltildi. Plan: [docs/plans/2026-10-21-paket-d.md](docs/plans/2026-10-21-paket-d.md).
+
+### Fixed
+- **Startup race (demo profile):** Tomcat accepted requests before the `ApplicationRunner`s finished. A guest login that arrived while the sample
+  data was loading took customer id 1, `seed.sql` then failed on its fixed ids and the runner error stopped the application (Render cold start).
+  `StartupGateFilter` answers `/api/**` with `503` + `Retry-After: 5` until the readiness state is `ACCEPTING_TRAFFIC`; static files and
+  `/actuator/health` stay open. The browser client waits and retries, and a failed session restore only drops the token on `401`/`403`.
+
+### Added
+- **Service durations:** maintenance 120 min, diagnosis / tyres / inspection 60 min, bodywork 960 min (2 working days). A job takes consecutive
+  working slots, skipping the lunch break and closed days and continuing at the next opening. Capacity (available mechanics), vehicle overlap and
+  mechanic overlap are checked on **every** slot (`WorkshopSchedule`), still under the booking lock. Responses carry the computed `endDate`; the
+  `.ics` end follows it.
+- `GET /appointments/slots?serviceType=&appointmentId=`: availability for the whole duration of the chosen service, `endsAt` per slot; the
+  booking being edited does not block itself (ownership-checked, `404` otherwise).
+- **Mechanic suggestion:** `ServiceType.specialties` (e.g. tyres → "Lastik", bodywork → "Kaporta"/"Boya"); matching mechanics are listed first
+  with a warning on a mismatch, and demo auto-approval prefers a free matching mechanic. Not enforced.
+- **Weekly calendar** (admin menu "Takvim"): mechanics (plus "Atanmamış") × days, job cards with time range, plate, service and status badge,
+  closed days and lunch break marked, multi-day jobs on each day; clicking opens the booking dialog. Uses the existing list endpoint.
+- **Line items and customer approval:** `GET /appointments/{id}/items`, `POST /appointments/{id}/items` and
+  `DELETE /appointments/{id}/items/{itemId}` (admin), `PATCH /appointments/{id}/items/{itemId}/decision` (owner customer, once). Responses include
+  `finalCost` (sum of approved items, `null` without items) and `pendingItemCount`. A finished booking's items never change (`409`); a booking can't be
+  completed while extra work awaits an answer (`409`). Demo auto-approval adds a labour line and a pending extra so visitors see the flow.
+- 25 tests (225 total, ~94 % line coverage): duration model edges (lunch, closing, closed day, two days), overlap rules, slot picker, cancel frees
+  slots, concurrent multi-slot bookings, specialist preference, line-item security and money rules, startup gate.
+
+### Changed
+- `PERIYODIK_BAKIM` now reserves 2 hours instead of 1 and `KAPORTA` 2 working days. The integration-test helper books the one-slot `MUAYENE` so the
+  older tests keep testing what they were written for.
+- Service catalogue texts: maintenance "2 saat", bodywork "2 iş günü" (shown = reserved).
+
+### Upgrade notes
+- Only a new table (`appointment_items`) is created by `ddl-auto=update`; no column or enum value is added to existing tables. Verified on an
+  existing H2 file database. Existing bookings are evaluated with the new durations (see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md)).
+- Known limit: the dashboard's "completed this month" total still sums estimated prices, not final prices.
+
+## [1.4.0] — 2026-10-21
+
+**TR:** "Randevudan sonra da bilgilendir" paketi: muayene/bakım hatırlatıcısı, takvime ekle (`.ics`), e-posta bildirimleri (onay, 24 saat
+kala hatırlatma, "aracınız hazır"; SMTP yoksa yalnızca log) ve parola kurtarma (yönetici geçici parolası + e-postayla tek kullanımlık
+bağlantı). Analizdeki **K5** bulgusu kapandı. Plan: [docs/plans/2026-10-21-paket-c.md](docs/plans/2026-10-21-paket-c.md).
+
+### Added
+- **Inspection / service reminders:** vehicles get optional `inspectionDate`, `nextServiceDate` and `nextServiceMileage` (must exceed the current
+  km). Vehicle cards show "due in N days" / "overdue" badges; the customer home page lists them with a booking shortcut that preselects the
+  vehicle and service; `GET /admin/stats` returns `vehicleReminders` (30 days ahead or overdue, max 8) and `vehicleRemindersTotal`.
+  Guest sample cars carry example dates.
+- **Add to calendar:** `GET /api/v1/appointments/{id}/calendar.ics` for pending (`TENTATIVE`) and approved (`CONFIRMED`) bookings, RFC 5545,
+  `TZID=Europe/Istanbul` with `VTIMEZONE`, duration per service type, 2-hour alarm, escaped text and 75-octet folding. Same ownership rule (`404`);
+  other statuses `409`.
+- **E-mail notifications** (`spring-boot-starter-mail`): approved, reminder 24 hours before (every 15 minutes, once per booking via
+  `reminder_sent_at`), completed. Sent after commit on a separate thread; SMTP failures are logged, never break the request. With `MAIL_HOST`
+  empty nothing is sent and the message is logged; `.invalid` (guest) addresses are never mailed.
+- **Password recovery:** `POST /api/v1/admin/users/{id}/temporary-password` (shown once, BCrypt-stored, forces a change at first sign-in — other
+  API calls answer `403` until then); `POST /api/v1/auth/password/forgot` (always `202`, 10/h per IP, 3/h per e-mail) and
+  `POST /api/v1/auth/password/reset` (32-byte token, SHA-256 stored, 30 minutes, single use). UI: "Parolamı unuttum", reset screen,
+  forced-change screen, "Geçici parola" in the users table.
+- 28 tests (200 total, ~94 % line coverage).
+
+### Changed
+- Changing the password clears a pending reset link and the temporary-password flag.
+- `management.health.mail.enabled=false`: an unreachable SMTP server does not fail `/actuator/health`.
+- `ServiceType` carries a Turkish label and a calendar duration.
+
+### Upgrade notes
+- New nullable columns (`vehicles.inspection_date`, `next_service_date`, `next_service_mileage`, `service_appointments.reminder_sent_at`,
+  `users.reset_token_hash`, `reset_token_expires_at`) and `users.must_change_password` (default `false`) are added by `ddl-auto=update`; no
+  enum is touched. Verified on an existing H2 file database. New settings: `MAIL_*`, `APP_BASE_URL` — see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
+## [1.3.0] — 2026-10-21
+
+**TR:** "Canlı demo kendini anlatsın" paketi: girişsiz tanıtım sayfası (hizmet, süre, tahmini ücret, çalışma saatleri), demoda misafir
+talebinin otomatik onayı, misafire salt okunur Servis Paneli, sade sayfa başlıkları, telefon için daha kısa üst çubuk.
+
+### Added
+- **Landing page** for visitors who are not signed in: services with duration and estimated price, opening hours read from the booking
+  rules (`GET /api/v1/public/site` → `hours`), optional address/phone (`SITE_ADDRESS`, `SITE_PHONE`), one-click guest login.
+- **Demo auto-approval:** guest requests are approved after `GUEST_AUTO_APPROVE_SECONDS` (45) with a free mechanic, an estimated price
+  and a note that says it is a demo approval. Only guest accounts are touched; guests remain customer-only.
+- **Servis Paneli** for guests: the admin dashboard computed from their own appointments, read-only.
+- The booking wizard shows duration and estimated price per service and on the summary.
+
+### Changed
+- Kicker labels above headings removed; page titles match the menu.
+- Phones: account menu on the first row, the menu scrolls on one line, the header is not sticky (header 210 → 112 px for guests).
+- Accessibility: link colour and amber/green badge text darkened to at least 4.5:1.
+
+## [1.2.0] — 2026-10-21
+
+**TR:** "Doğru ve dürüst" paketi — [gereksinim analizinin](docs/GEREKSINIM_ANALIZI.md) ilk adımı. Tarihi geçmiş randevular artık sonsuza kadar
+"aktif" kalmıyor: onaylanmamış talepler günü geçince otomatik iptal olur, geçmişe onay verilmez, gelmeyen müşteri **"Gelmedi"** ile kapatılır,
+onaylı randevu son 2 saatte müşteri tarafından iptal edilemez. Yol haritası: [docs/ROADMAP.md](docs/ROADMAP.md).
+
+### Added
+- **`GELMEDI` (no-show)** status: admin-only, `ONAYLANDI → GELMEDI` once the appointment time has passed; final and not deletable. Badge, filter and
+  chart row in the UI.
+- **Automatic expiry** of requests nobody approved: every 15 minutes, `BEKLEMEDE` appointments from earlier days become `IPTAL` with a note the customer
+  sees (an existing note is kept). `app.booking.expire-stale-enabled`.
+- **Cancel cutoff:** a customer can't cancel an approved appointment less than 2 hours before it (`app.booking.cancel-cutoff-hours`, 0–72); the value is
+  exposed in `GET /api/v1/public/site` and the cancel button explains why it is disabled. Pending requests and admins are not limited.
+- Admin dashboard card **"Sonuç Bekleyenler"**: approved jobs from earlier days that still need *start*, *no-show* or *cancel*.
+- `docs/GEREKSINIM_ANALIZI.md` (user-centred requirements analysis) and a package-based roadmap (v1.2–v1.5).
+- 13 tests (171 total, ~94 % line coverage).
+
+### Changed
+- A request whose day has passed can no longer be approved (`409`); the same day is still allowed.
+- Phone fields accept `+90 (532) 111-22-33` (non-digits are stripped before sending; the server rule is unchanged).
+- **Typeface:** the stylesheet named Inter but never loaded it, so most visitors saw Arial with faked light/medium weights. The UI now
+  ships **Archivo** (OFL, variable 100–900, Turkish glyphs) from `/fonts/` — still no external requests; numbers in stats, tables and
+  schedules use tabular figures; headings balance their line breaks. Dashboard rows stack their status and actions when their card is narrow.
+
+### Fixed
+- The admin panel counted months-old requests as "pending approval", and a customer saw a past request as *Beklemede* next to
+  "0 active appointments".
+
+### Upgrade notes
+- Existing databases are migrated on start-up: Hibernate had frozen the allowed `status` values in the column (H2 CHECK constraint or ENUM, MySQL
+  `enum`), which rejected `GELMEDI`; the stale list is removed once. See [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+
 ## [1.1.0] — 2026-10-06
 
 **TR:** Herkese açık canlı demo sürümü: parolasız **misafir girişi** (yalnızca müşteri yetkisi, yönetici yok), `demo` profili, Render dağıtımı,

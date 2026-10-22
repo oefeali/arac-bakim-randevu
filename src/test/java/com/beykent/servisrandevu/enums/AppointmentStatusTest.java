@@ -27,6 +27,18 @@ class AppointmentStatusTest {
     }
 
     @Test
+    @DisplayName("GELMEDI yalnizca ONAYLANDI'dan gelinir ve son durumdur")
+    void gelmediTransitions() {
+        assertThat(AppointmentStatus.ONAYLANDI.canTransitionTo(AppointmentStatus.GELMEDI)).isTrue();
+        assertThat(AppointmentStatus.BEKLEMEDE.canTransitionTo(AppointmentStatus.GELMEDI)).isFalse();
+        assertThat(AppointmentStatus.DEVAM_EDIYOR.canTransitionTo(AppointmentStatus.GELMEDI)).isFalse();
+        assertThat(AppointmentStatus.GELMEDI.isTerminal()).isTrue();
+        for (AppointmentStatus target : AppointmentStatus.values()) {
+            assertThat(AppointmentStatus.GELMEDI.canTransitionTo(target)).isFalse();
+        }
+    }
+
+    @Test
     @DisplayName("Ayni duruma veya null'a gecis gecersizdir")
     void sameOrNullIsInvalid() {
         assertThat(AppointmentStatus.ONAYLANDI.canTransitionTo(AppointmentStatus.ONAYLANDI)).isFalse();

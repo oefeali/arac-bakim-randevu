@@ -162,12 +162,19 @@ public abstract class AbstractIntegrationTest {
         return read(r).get("id").asLong();
     }
 
-    /** Randevu olusturur ve durum kodunu kontrol etmeden sonucu dondurur. */
+    /**
+     * Randevu olusturur ve durum kodunu kontrol etmeden sonucu dondurur. Varsayilan hizmet 1 dilimlik MUAYENE'dir:
+     * eski testler "saat basi bir is" varsayimiyla yazildi (PERIYODIK_BAKIM artik 2 dilim; bkz. paket D plani).
+     */
     protected MvcResult bookRaw(String token, long vehicleId, LocalDateTime when) throws Exception {
+        return bookRaw(token, vehicleId, when, "MUAYENE");
+    }
+
+    protected MvcResult bookRaw(String token, long vehicleId, LocalDateTime when, String serviceType) throws Exception {
         Map<String, Object> req = new LinkedHashMap<>();
         req.put("vehicleId", vehicleId);
         req.put("appointmentDate", when.toString());
-        req.put("serviceType", "PERIYODIK_BAKIM");
+        req.put("serviceType", serviceType);
         req.put("description", "Test randevusu");
         return mvc.perform(auth(post("/api/v1/appointments"), token)
                 .contentType(MediaType.APPLICATION_JSON).content(body(req))).andReturn();

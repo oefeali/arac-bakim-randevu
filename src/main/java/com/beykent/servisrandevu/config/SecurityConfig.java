@@ -60,7 +60,7 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
                         // arayuz (statik dosyalar) ve yuklenen arac gorselleri
                         .requestMatchers(HttpMethod.GET, "/", "/index.html", "/favicon.ico",
-                                "/css/**", "/js/**", "/img/**", "/uploads/**").permitAll()
+                                "/css/**", "/js/**", "/img/**", "/fonts/**", "/uploads/**").permitAll()
                         .requestMatchers("/error").permitAll()
                         // saglik kontrolu ve API dokumantasyonu
                         .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
@@ -70,7 +70,7 @@ public class SecurityConfig {
                         // kayit ve giris herkese acik
                         // (misafir girisi: kapaliysa uc nokta 404 doner; aciksa yalnizca MUSTERI hesabi uretir)
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/register",
-                                "/api/v1/auth/guest").permitAll()
+                                "/api/v1/auth/guest", "/api/v1/auth/password/forgot", "/api/v1/auth/password/reset").permitAll()
                         // yonetici alanlari
                         .requestMatchers("/api/v1/admin/**", "/api/v1/customers/**", "/api/v1/mechanics/**")
                         .hasRole("ADMIN")

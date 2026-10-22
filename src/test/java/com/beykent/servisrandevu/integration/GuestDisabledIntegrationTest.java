@@ -31,6 +31,14 @@ class GuestDisabledIntegrationTest extends AbstractIntegrationTest {
     void siteInfoAndNoScheduler() throws Exception {
         JsonNode n = read(mvc.perform(get("/api/v1/public/site")).andExpect(status().isOk()).andReturn());
         assertThat(n.get("guestLogin").asBoolean()).isFalse();
+        assertThat(n.path("cancelCutoffHours").asInt(-1)).isEqualTo(2); // musteri arayuzu iptal dugmesini buna gore kapatir
+        // tanitim sayfasi calisma saatlerini sunucudaki randevu kurallarindan gosterir (ikinci kaynak yok)
+        JsonNode h = n.path("hours");
+        assertThat(h.path("open").asInt()).isEqualTo(9);
+        assertThat(h.path("close").asInt()).isEqualTo(18);
+        assertThat(h.path("breakStart").asInt()).isEqualTo(12);
+        assertThat(h.path("closedDays").toString()).contains("SUNDAY");
+        assertThat(n.has("address")).isTrue(); // ayarlanmamissa bos metin; arayuz o satiri gizler
         assertThat(context.getBeanNamesForType(com.beykent.servisrandevu.config.GuestCleanupJob.class)).isEmpty();
     }
 }

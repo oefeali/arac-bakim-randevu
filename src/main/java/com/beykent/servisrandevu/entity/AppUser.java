@@ -55,6 +55,20 @@ public class AppUser {
     @Column(nullable = false, columnDefinition = "boolean default false")
     private boolean guest;
 
+    /**
+     * Yonetici gecici parola verdi: kullanici parolasini degistirene kadar yalnizca profil okuma ve parola degistirme
+     * yapabilir ({@code PasswordChangeRequiredInterceptor}). Mevcut veritabanlarinda {@code false} varsayilanla eklenir.
+     */
+    @Column(name = "must_change_password", nullable = false, columnDefinition = "boolean default false")
+    private boolean mustChangePassword;
+
+    /** Parola sifirlama jetonunun SHA-256 ozeti (hex). Jetonun kendisi asla saklanmaz; kullanilinca silinir. */
+    @Column(name = "reset_token_hash", length = 64)
+    private String resetTokenHash;
+
+    @Column(name = "reset_token_expires_at")
+    private LocalDateTime resetTokenExpiresAt;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 

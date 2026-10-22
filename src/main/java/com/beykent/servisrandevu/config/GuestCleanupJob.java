@@ -9,8 +9,8 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
 
 /**
- * Suresi dolan misafir hesaplarini periyodik siler. Yalnizca misafir girisi aciksa ({@code app.demo.guest-enabled=true})
- * etkindir; kapaliyken zamanlayici hic kurulmaz.
+ * Demo zamanlayicilari: suresi dolan misafir hesaplarini siler ve misafir taleplerini otomatik onaylar. Yalnizca misafir
+ * girisi aciksa ({@code app.demo.guest-enabled=true}) etkindir; kapaliyken zamanlayici hic kurulmaz.
  */
 @Configuration
 @EnableScheduling
@@ -23,6 +23,16 @@ public class GuestCleanupJob {
 
     public GuestCleanupJob(GuestService guestService) {
         this.guestService = guestService;
+    }
+
+    /** Demoda servis tarafini oynar: misafir talepleri kisa sure sonra onaylanir (bkz. GuestService#autoApprovePending). */
+    @Scheduled(initialDelayString = "PT30S", fixedDelayString = "PT15S")
+    public void autoApproveGuestRequests() {
+        try {
+            guestService.autoApprovePending();
+        } catch (RuntimeException e) {
+            log.warn("Demo: misafir taleplerinin otomatik onayı başarısız ({}).", e.getClass().getSimpleName());
+        }
     }
 
     @Scheduled(initialDelayString = "PT2M", fixedDelayString = "PT10M")

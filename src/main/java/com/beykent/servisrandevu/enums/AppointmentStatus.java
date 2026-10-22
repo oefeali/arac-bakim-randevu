@@ -13,10 +13,11 @@ import java.util.Set;
  * <p>Izin verilen akis:
  * <pre>
  *   BEKLEMEDE   -> ONAYLANDI | IPTAL
- *   ONAYLANDI   -> DEVAM_EDIYOR | IPTAL
+ *   ONAYLANDI   -> DEVAM_EDIYOR | GELMEDI | IPTAL
  *   DEVAM_EDIYOR-> TAMAMLANDI | IPTAL
  *   TAMAMLANDI  -> (son durum)
  *   IPTAL       -> (son durum)
+ *   GELMEDI     -> (son durum: onayli randevuya musteri gelmedi)
  * </pre>
  */
 public enum AppointmentStatus {
@@ -25,7 +26,8 @@ public enum AppointmentStatus {
     ONAYLANDI,
     DEVAM_EDIYOR,
     TAMAMLANDI,
-    IPTAL;
+    IPTAL,
+    GELMEDI;
 
     /** Henuz sonuclanmamis (aktif) durumlar: takvimde yer tutar, silmeyi engeller. */
     public static final Set<AppointmentStatus> ACTIVE =
@@ -43,9 +45,9 @@ public enum AppointmentStatus {
         }
         return switch (this) {
             case BEKLEMEDE    -> target == ONAYLANDI || target == IPTAL;
-            case ONAYLANDI    -> target == DEVAM_EDIYOR || target == IPTAL;
+            case ONAYLANDI    -> target == DEVAM_EDIYOR || target == GELMEDI || target == IPTAL;
             case DEVAM_EDIYOR -> target == TAMAMLANDI || target == IPTAL;
-            case TAMAMLANDI, IPTAL -> false; // son (terminal) durumlar
+            case TAMAMLANDI, IPTAL, GELMEDI -> false; // son (terminal) durumlar
         };
     }
 
@@ -59,7 +61,7 @@ public enum AppointmentStatus {
         return ACTIVE.contains(this);
     }
 
-    /** Son durum mu? (TAMAMLANDI / IPTAL) */
+    /** Son durum mu? (TAMAMLANDI / IPTAL / GELMEDI) */
     public boolean isTerminal() {
         return !isActive();
     }

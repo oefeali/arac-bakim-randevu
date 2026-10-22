@@ -75,7 +75,7 @@ class AppointmentCreateRulesTest extends AppointmentServiceTestBase {
     @DisplayName("ayni arac + saat cakismasi 409 (DuplicateResource)")
     void vehicleConflict() {
         asCustomer(10L);
-        when(appointmentRepository.existsVehicleBusy(1L, TOMORROW_10, -1L)).thenReturn(true);
+        existingJobs(job(99, vehicle, null, TOMORROW_10));
         assertThatThrownBy(() -> service.create(request(TOMORROW_10)))
                 .isInstanceOf(DuplicateResourceException.class);
     }
@@ -84,7 +84,7 @@ class AppointmentCreateRulesTest extends AppointmentServiceTestBase {
     @DisplayName("kapasite dolu ise 409 (musait usta sayisi kadar randevu)")
     void capacityFull() {
         asCustomer(10L);
-        when(appointmentRepository.countTakenAt(TOMORROW_10, -1L)).thenReturn(2L);
+        existingJobs(job(98, otherVehicle(2), null, TOMORROW_10), job(99, otherVehicle(3), null, TOMORROW_10));
         assertThatThrownBy(() -> service.create(request(TOMORROW_10)))
                 .isInstanceOf(BusinessRuleException.class).hasMessageContaining("dolu");
     }
@@ -142,7 +142,7 @@ class AppointmentCreateRulesTest extends AppointmentServiceTestBase {
     void busyMechanic() {
         asAdmin();
         when(mechanicRepository.findById(7L)).thenReturn(Optional.of(mechanic(7, true)));
-        when(appointmentRepository.existsMechanicBusy(7L, TOMORROW_10, -1L)).thenReturn(true);
+        existingJobs(job(99, otherVehicle(2), mechanic(7, true), TOMORROW_10));
         ServiceAppointmentRequest req = request(TOMORROW_10);
         req.setMechanicId(7L);
         assertThatThrownBy(() -> service.create(req))
@@ -172,7 +172,7 @@ class AppointmentCreateRulesTest extends AppointmentServiceTestBase {
     @DisplayName("slots: kapali gun open=false, slot yok")
     void slotsClosedDay() {
         asCustomer(10L);
-        SlotsResponse r = service.getSlots(LocalDate.of(2026, 10, 11), null);
+        SlotsResponse r = service.getSlots(LocalDate.of(2026, 10, 11), null, null, null);
         assertThat(r.isOpen()).isFalse();
         assertThat(r.getSlots()).isEmpty();
     }
@@ -184,12 +184,10 @@ class AppointmentCreateRulesTest extends AppointmentServiceTestBase {
         LocalDate day = LocalDate.of(2026, 10, 6);
         LocalDateTime nine = day.atTime(9, 0);
         LocalDateTime ten = day.atTime(10, 0);
-        when(appointmentRepository.findTakenDates(day.atStartOfDay(), day.plusDays(1).atStartOfDay()))
-                .thenReturn(List.of(nine, nine)); // kapasite 2 -> 09:00 dolu
-        when(appointmentRepository.findVehicleTakenDates(1L, day.atStartOfDay(), day.plusDays(1).atStartOfDay()))
-                .thenReturn(List.of(ten));
+        existingJobs(job(97, otherVehicle(2), null, nine), job(98, otherVehicle(3), null, nine), // kapasite 2 -> 09:00 dolu
+                job(99, vehicle, null, ten));
 
-        SlotsResponse r = service.getSlots(day, 1L);
+        SlotsResponse r = service.getSlots(day, 1L, null, null);
 
         assertThat(r.isOpen()).isTrue();
         assertThat(r.getCapacity()).isEqualTo(2);
@@ -204,7 +202,7 @@ class AppointmentCreateRulesTest extends AppointmentServiceTestBase {
     @DisplayName("slots: bugun sabah 08:00 iken tum dilimler gelecekte, hepsi musait")
     void slotsTodayAllFuture() {
         asCustomer(10L);
-        SlotsResponse r = service.getSlots(NOW.toLocalDate(), null);
+        SlotsResponse r = service.getSlots(NOW.toLocalDate(), null, null, null);
         assertThat(r.getSlots()).allMatch(SlotsResponse.Slot::isAvailable);
     }
 
@@ -212,7 +210,7 @@ class AppointmentCreateRulesTest extends AppointmentServiceTestBase {
     @DisplayName("slots: baskasinin araci icin sorgu 404")
     void slotsOthersVehicle() {
         asCustomer(99L);
-        assertThatThrownBy(() -> service.getSlots(LocalDate.of(2026, 10, 6), 1L))
+        assertThatThrownBy(() -> service.getSlots(LocalDate.of(2026, 10, 6), 1L, null, null))
                 .isInstanceOf(ResourceNotFoundException.class);
     }
 }

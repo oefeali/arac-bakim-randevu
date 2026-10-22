@@ -5,10 +5,13 @@ import com.beykent.servisrandevu.enums.ServiceType;
 import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.CreationTimestamp;
+import org.hibernate.annotations.Formula;
 import org.hibernate.annotations.UpdateTimestamp;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
  * Servis randevusu varligi (sistemin merkezi varligi).
@@ -57,6 +60,10 @@ public class ServiceAppointment {
     @Column(name = "admin_note", length = 500)
     private String adminNote;
 
+    /** 24 saat kala hatirlatma e-postasinin uretildigi an; doluysa ikinci kez gonderilmez. */
+    @Column(name = "reminder_sent_at")
+    private LocalDateTime reminderSentAt;
+
     /** Kayit zamani (eski kayitlarda null olabilir). */
     @CreationTimestamp
     @Column(name = "created_at", updatable = false)
@@ -74,4 +81,17 @@ public class ServiceAppointment {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "mechanic_id")
     private Mechanic mechanic;
+
+    /** Is kalemleri; randevu silinince (musteri/arac silme zinciri dahil) kalemleri de silinir. */
+    @OneToMany(mappedBy = "appointment", cascade = CascadeType.ALL, orphanRemoval = true)
+    @Builder.Default
+    private List<AppointmentItem> items = new ArrayList<>();
+
+    /** Nihai ucret: onayli kalemlerin toplami (kalem yoksa null). Randevu sorgusunda alt sorguyla gelir: listede N+1 yok. */
+    @Formula("(select sum(i.amount) from appointment_items i where i.appointment_id = id and i.status = 'ONAYLANDI')")
+    private BigDecimal finalCost;
+
+    /** Musteri onayi bekleyen ek is sayisi. */
+    @Formula("(select count(i.id) from appointment_items i where i.appointment_id = id and i.status = 'ONAY_BEKLIYOR')")
+    private Integer pendingItemCount;
 }

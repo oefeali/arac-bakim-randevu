@@ -22,10 +22,13 @@ public class VehicleMapper {
                 .modelYear(request.getModelYear())
                 .mileage(request.getMileage())
                 .imageUrl(request.getImageUrl())
+                .inspectionDate(request.getInspectionDate())
+                .nextServiceDate(request.getNextServiceDate())
+                .nextServiceMileage(request.getNextServiceMileage())
                 .build();
     }
 
-    /** Var olan entity'yi gunceller (plaka/marka/model/yil/km). */
+    /** Var olan entity'yi gunceller (plaka/marka/model/yil/km/hatirlatmalar). */
     public void updateEntity(Vehicle entity, VehicleRequest request) {
         entity.setPlate(request.getPlate());
         entity.setBrand(request.getBrand());
@@ -33,6 +36,9 @@ public class VehicleMapper {
         entity.setModelYear(request.getModelYear());
         entity.setMileage(request.getMileage());
         entity.setImageUrl(request.getImageUrl());
+        entity.setInspectionDate(request.getInspectionDate());
+        entity.setNextServiceDate(request.getNextServiceDate());
+        entity.setNextServiceMileage(request.getNextServiceMileage());
     }
 
     /** Entity -> Response (musteri id + tam ad ile). */
@@ -48,6 +54,9 @@ public class VehicleMapper {
                 .customerId(owner != null ? owner.getId() : null)
                 .customerName(owner != null ? owner.getFirstName() + " " + owner.getLastName() : null)
                 .imageUrl(entity.getImageUrl())
+                .inspectionDate(entity.getInspectionDate())
+                .nextServiceDate(entity.getNextServiceDate())
+                .nextServiceMileage(entity.getNextServiceMileage())
                 .build();
     }
 }

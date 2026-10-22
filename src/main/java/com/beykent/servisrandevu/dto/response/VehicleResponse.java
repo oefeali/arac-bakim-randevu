@@ -6,6 +6,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
+import java.time.LocalDate;
+
 /**
  * Arac yanit modeli. Sahibi (musteri) entity yerine yalnizca id + ad olarak doner.
  */
@@ -31,4 +33,9 @@ public class VehicleResponse {
 
     /** Arac gorsel adresi (opsiyonel). */
     private String imageUrl;
+
+    /** Hatirlatma alanlari (opsiyonel). "Yaklasiyor" hesabi arayuzde ve yonetici panelinde yapilir. */
+    private LocalDate inspectionDate;
+    private LocalDate nextServiceDate;
+    private Integer nextServiceMileage;
 }

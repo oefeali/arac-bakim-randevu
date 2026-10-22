@@ -1,11 +1,14 @@
 package com.beykent.servisrandevu.config;
 
 import com.beykent.servisrandevu.entity.AppUser;
+import com.beykent.servisrandevu.entity.AppointmentItem;
 import com.beykent.servisrandevu.entity.Customer;
 import com.beykent.servisrandevu.entity.Mechanic;
 import com.beykent.servisrandevu.entity.ServiceAppointment;
 import com.beykent.servisrandevu.entity.Vehicle;
 import com.beykent.servisrandevu.enums.AppointmentStatus;
+import com.beykent.servisrandevu.enums.ItemKind;
+import com.beykent.servisrandevu.enums.ItemStatus;
 import com.beykent.servisrandevu.enums.Role;
 import com.beykent.servisrandevu.enums.ServiceType;
 import com.beykent.servisrandevu.repository.AppUserRepository;
@@ -34,6 +37,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -90,6 +94,22 @@ public class DemoDataSeeder implements ApplicationRunner {
             new Seed(6, 11, ServiceType.ARIZA, AppointmentStatus.BEKLEMEDE, 15, 0, "Akü değişimi", null),
             new Seed(8, 13, ServiceType.PERIYODIK_BAKIM, AppointmentStatus.BEKLEMEDE, 1, 0, "Fren balata kontrolü", null)
     );
+
+    /** Ornek is kalemleri (randevu aciklamasina gore): biri musteri onayi bekleyen ek is (ahmet.yilmaz'in araci). */
+    private record ItemSeed(ItemKind kind, String description, String amount, ItemStatus status) {
+    }
+
+    private static final Map<String, List<ItemSeed>> ITEMS = Map.of(
+            "Sol çapraz çizik onarımı", List.of(
+                    new ItemSeed(ItemKind.ISCILIK, "Kaporta düzeltme ve boya işçiliği", "4000", ItemStatus.ONAYLANDI),
+                    new ItemSeed(ItemKind.PARCA, "Boya ve vernik malzemesi", "2500", ItemStatus.ONAYLANDI)),
+            "Ön tampon değişimi", List.of(
+                    new ItemSeed(ItemKind.PARCA, "Ön tampon (orijinal)", "5200", ItemStatus.ONAYLANDI),
+                    new ItemSeed(ItemKind.ISCILIK, "Söküm, takma ve boya", "2800", ItemStatus.ONAYLANDI)),
+            "Boya rötuş işlemi", List.of(
+                    new ItemSeed(ItemKind.ISCILIK, "Rötuş ve pasta cila işçiliği", "3500", ItemStatus.ONAYLANDI),
+                    new ItemSeed(ItemKind.PARCA, "Boya malzemesi", "2000", ItemStatus.ONAYLANDI),
+                    new ItemSeed(ItemKind.PARCA, "Ek iş: sağ ayna kapağı boyası", "900", ItemStatus.ONAY_BEKLIYOR)));
 
     private final DataSource dataSource;
     private final CustomerRepository customerRepository;
@@ -150,7 +170,7 @@ public class DemoDataSeeder implements ApplicationRunner {
                 continue; // ornek arac silinmisse atla
             }
             Mechanic mechanic = s.mechanicId() == 0 ? null : mechanicRepository.findById(s.mechanicId()).orElse(null);
-            appointmentRepository.save(ServiceAppointment.builder()
+            ServiceAppointment saved = appointmentRepository.save(ServiceAppointment.builder()
                     .appointmentDate(LocalDateTime.of(businessDay(today, s.dayOffset()), LocalTime.of(s.hour(), 0)))
                     .serviceType(s.type())
                     .status(s.status())
@@ -159,6 +179,11 @@ public class DemoDataSeeder implements ApplicationRunner {
                     .vehicle(vehicle.get())
                     .mechanic(mechanic)
                     .build());
+            for (ItemSeed i : ITEMS.getOrDefault(s.description(), List.of())) {
+                saved.getItems().add(AppointmentItem.builder().appointment(saved).kind(i.kind()).description(i.description())
+                        .amount(new BigDecimal(i.amount())).status(i.status()).build());
+            }
+            appointmentRepository.save(saved); // kalemler cascade ile yazilir
             created++;
         }
         log.info("Demo: {} örnek randevu oluşturuldu.", created);

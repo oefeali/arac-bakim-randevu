@@ -51,7 +51,9 @@ class VehicleServiceImplTest {
     @BeforeEach
     void setUp() {
         service = new VehicleServiceImpl(vehicleRepository, customerRepository, appointmentRepository,
-                new VehicleMapper(), new ServiceAppointmentMapper(), currentUser, guestPolicy);
+                new VehicleMapper(), new ServiceAppointmentMapper(new com.beykent.servisrandevu.service.BookingPolicy(
+                        new com.beykent.servisrandevu.config.BookingProperties(9, 18, 60, 12, 13, java.util.Set.of(), 60, 2),
+                        java.time.Clock.systemDefaultZone())), currentUser, guestPolicy);
         owner = Customer.builder().id(1L).firstName("Ahmet").lastName("Yilmaz").build();
         lenient().when(customerRepository.findById(1L)).thenReturn(Optional.of(owner));
         lenient().when(vehicleRepository.save(any(Vehicle.class))).thenAnswer(inv -> inv.getArgument(0));

@@ -166,6 +166,9 @@ public class AuthServiceImpl implements AuthService {
             throw new BusinessRuleException("Yeni parola mevcut parolayla aynı olamaz.");
         }
         user.setPasswordHash(passwordEncoder.encode(request.getNewPassword()));
+        user.setMustChangePassword(false); // gecici parola kullanildi
+        user.setResetTokenHash(null);      // acik sifirlama baglantisi da gecersiz olur
+        user.setResetTokenExpiresAt(null);
         userRepository.save(user);
     }
 

@@ -80,9 +80,37 @@ jetonuyla `PATCH /admin/users/{id}/enabled` de `403`); **iki misafir birbirinin 
 kendi e-postasıyla giriş `401`; kayıtlı müşterilere misafir kotaları **uygulanmaz**; süresi dolan misafir silinince jetonu `401` olur, yeni misafir ve kayıtlı
 hesaplar etkilenmez; `demo` profilinde `/h2-console` `200` dönmez ve misafir yalnızca kendi 2 aracını görür (8 örnek müşterinin araçları görünmez).
 
+## Üçüncü tur — parola kurtarma ve e-posta (2026-10-21, v1.4)
+
+**Kapsam:** analizdeki K5 bulgusu (parolasını unutan kullanıcının hesabını kaybetmesi) ve randevu e-postaları. Yeni yüzey: kimliksiz iki uç nokta
+(`POST /auth/password/forgot`, `POST /auth/password/reset`), yöneticinin parola koyabilmesi ve dışarıya giden e-posta. Tehdit modeli önce yazıldı;
+her önlem testle korunur (`PasswordRecoveryIntegrationTest`, `MailNotifierTest`, `MailAfterCommitTest`, `AppointmentMailIntegrationTest`, `CalendarIntegrationTest`, `IcsCalendarTest`).
+
+| Tehdit | Önlem | Test |
+|---|---|---|
+| Hesap numaralandırma ("bu e-posta kayıtlı mı?") | `forgot` her durumda **aynı gövdeyle `202`** döner (var / yok / misafir / devre dışı) | var ve yok için yanıt metni birebir aynı |
+| Jetonun tahmini veya veritabanından çalınması | 32 bayt `SecureRandom` (256 bit); veritabanında yalnızca **SHA-256 özeti**; 30 dakika; **tek kullanımlık**; yeni istek ve parola değişikliği eskisini geçersiz kılar | özet 64 karakter ve jetonu içermez; ikinci kullanım `400`; süresi geçmiş `400`; uydurma jeton `400` |
+| Jetonun loglara / üçüncü taraflara sızması | Bağlantı `#parola-sifirla/<jeton>`: jeton URL **parçasında**, tarayıcı sunucuya, vekile veya `Referer` ile göndermez; ön yüz jetonu hemen adres çubuğundan siler | — (tasarım) |
+| Host başlığı zehirlemesi (bağlantının saldırgan alan adına üretilmesi) | Taban adres `APP_BASE_URL` ayarından; istek başlıklarından hiç okunmaz | e-postadaki bağlantı ayarlı adresle başlar |
+| E-posta bombardımanı / kaba kuvvet | IP başına saatte 10, **e-posta başına saatte 3** istek; `reset` IP başına saatte 20 (`RateLimiter`, `429` + `Retry-After`) | 4. istek `429` (farklı IP'lerden de) |
+| Misafir hesaplarının ele geçirilmesi | Misafire jeton üretilmez, geçici parola verilmez (`409`); `.invalid` adreslere e-posta gönderilmez | misafir için olay yok; `409`; `MailNotifierTest` |
+| Geçici parolanın kalıcı olarak kullanılması | 12 karakter, `SecureRandom`, yalnızca yanıtta **bir kez** (`Cache-Control: no-store`), BCrypt ile saklanır, loglanmaz; hesap `must_change_password` olur ve parolayı değiştirene kadar `GET /auth/me` ve `POST /auth/password` dışındaki her API `403` | özet BCrypt, eski parola `401`, araç listesi `403` → değişiklikten sonra `200` |
+| Yetki yükseltme | Geçici parola yalnızca yönetici (`/admin/**` URL kuralı + `@PreAuthorize`); yönetici kendi parolasını bu yolla değiştiremez | müşteri jetonuyla `403`, kendi hesabı `409` |
+| E-posta akışı ana işlemi bozması / yanlış e-posta | İçerik işlem içinde üretilir, gönderim `AFTER_COMMIT` + `@Async`; SMTP hatası yutulup loglanır; geri alınan işlem e-posta göndermez | commit edilen gönderilir, geri alınan gönderilmez |
+| Takvim dosyasında başkasının randevusu / alan enjeksiyonu | `.ics` aynı sahiplik kuralıyla (`404`); metinde `\` `;` `,` ve satır sonu kaçışlanır | başka müşteri `404`; `STATUS:CANCELLED` enjeksiyonu yeni satır açamaz |
+
+**Bilinçli ödünleşimler (kalan risk):**
+- **SMTP yokken bağlantı loga yazılır.** Log erişimi olan herkes (işletmeci) o hesabın parolasını sıfırlayabilir. Log erişimi zaten yönetici düzeyinde
+  kabul edildi; gerçek kullanımda SMTP ayarlanmalı.
+- **Zamanlama farkı:** var olan hesapta jeton üretimi ve veritabanı yazımı yapılır, olmayanda yapılmaz (e-posta ayrı iş parçacığında gittiği için fark
+  milisaniyeler düzeyindedir). Hız sınırı toplu taramayı zaten keser.
+- **Parola değişince/sıfırlanınca açık oturumlar düşmez** (durumsuz JWT, 8 saat). Hesap devre dışı bırakmak jetonu hemen geçersiz kılar.
+- **Geçici parolanın süresi yoktur;** yönetici yeni bir tane üretince eskisi geçersiz olur. Kullanıcıya güvenli kanaldan (telefonda kimlik doğrulayarak) iletilmelidir.
+- **Kayıtta e-posta doğrulaması hâlâ yok:** e-postalar yalnızca kullanıcının kendi girdiği adrese gider; yanlış adres yazan kullanıcı bildirim alamaz.
+
 ## Kalan riskler ve öneriler
 
-- **Kayıtta e-posta doğrulaması yok.** Hesap herhangi bir adresle açılabilir (artık hız sınırlı). Bildirim/herkese açık içerik eklenmeden önce doğrulama eklenmeli.
+- **Kayıtta e-posta doğrulaması yok.** Hesap herhangi bir adresle açılabilir (artık hız sınırlı). v1.4 e-posta bildirimleri bu adrese gider; başkasının adresiyle açılan hesap o kişiye randevu e-postası gönderebilir (içerik yalnızca randevu bilgisidir). E-posta doğrulaması öncelikli öneri olarak kalıyor.
 - **Kayıt uç noktası e-posta kayıtlı mı bilgisini verir (`409`).** Giriş numaralandırmaya karşı korumalı olsa da kayıt bunu açığa çıkarır; e-posta doğrulamasıyla birlikte çözülür.
 - **Hesap bazlı kilidin bedeli:** hesap adını bilen biri o hesabı 15 dk kilitleyebilir (20 hata). Sınırsız tahmine karşı bilinçli bir ödünleşimdir; `app.security.login-max-per-account` ile ayarlanır.
 - **Hız sınırları bellek içidir (tek sunucu).** Çoklu sunucuda paylaşımlı depo (Redis vb.) gerekir. `booking_lock` ise veritabanında olduğundan çoklu sunucuda da çalışır.

@@ -3,7 +3,7 @@
    =========================================================== */
 import {
   $, $$, api, clearInvalid, comboHtml, dateParts, emptyState, esc, field, gradFor, icon, money, numOrNull, numTr,
-  openModal, closeModal, showFieldErrors, statusBadge, SERVICE_LABEL, toast, uploadImage, val, wireCombo,
+  openModal, closeModal, reminderBadge, showFieldErrors, statusBadge, SERVICE_LABEL, toast, uploadImage, val, vehicleReminders, wireCombo,
 } from "./core.js";
 import { isGuest } from "./auth.js";
 
@@ -16,6 +16,7 @@ export function vehCard(v, i = 0, opts = {}) {
     <div class="vcard-media">${banner}<span class="vcard-brand">${esc(v.brand)}</span><span class="plate-badge">${esc(v.plate)}</span></div>
     <div class="vcard-body"><h4>${esc(v.model)}</h4>
       <div class="spec-row"><div class="spec"><div class="k">Model Yılı</div><div class="v">${v.modelYear || "—"}</div></div><div class="spec"><div class="k">Kilometre</div><div class="v">${numTr(v.mileage)}</div></div></div>
+      ${remindersHtml(v)}
       ${opts.admin ? `<div class="ucard-meta">${icon("users", 15)} ${esc(v.customerName || "—")}</div>` : ""}
     </div>
     <div class="vcard-foot">
@@ -25,6 +26,12 @@ export function vehCard(v, i = 0, opts = {}) {
         <button class="icon-btn" title="Düzenle" aria-label="Düzenle" data-act="edit" data-id="${v.id}">${icon("edit", 16)}</button>
         <button class="icon-btn danger" title="Sil" aria-label="Sil" data-act="del" data-id="${v.id}">${icon("trash", 16)}</button>
       </span></div></div>`;
+}
+
+/** Kart üzerindeki muayene/bakım uyarıları (yoksa boş). */
+function remindersHtml(v) {
+  const list = vehicleReminders(v);
+  return list.length ? `<div class="rem-list">${list.map(reminderBadge).join("")}</div>` : "";
 }
 
 /* ---------- Misafir hesabı: dosya yüklenemez, hazır örnek görsellerden seçilir ---------- */
@@ -94,6 +101,14 @@ export async function vehicleForm(id, { admin = false, onSaved = () => {} } = {}
         ${field("vYear", "Model Yılı", `<input class="input" type="number" id="vYear" value="${v && v.modelYear ? v.modelYear : ""}">`, { req: true, name: "modelYear" })}
       </div>
       ${field("vKm", "Kilometre", `<input class="input" type="number" min="0" id="vKm" value="${v && v.mileage != null ? v.mileage : ""}">`, { req: true, name: "mileage" })}
+      <fieldset class="fieldset"><legend>Hatırlatmalar <span class="muted">(opsiyonel)</span></legend>
+        <div class="grid-2">
+          ${field("vInsp", "Sonraki muayene", `<input class="input" type="date" id="vInsp" value="${v && v.inspectionDate ? esc(v.inspectionDate) : ""}">`, { name: "inspectionDate" })}
+          ${field("vSvcDate", "Sonraki bakım tarihi", `<input class="input" type="date" id="vSvcDate" value="${v && v.nextServiceDate ? esc(v.nextServiceDate) : ""}">`, { name: "nextServiceDate" })}
+        </div>
+        ${field("vSvcKm", "Sonraki bakım kilometresi", `<input class="input" type="number" min="0" id="vSvcKm" placeholder="Örn. 60000" value="${v && v.nextServiceMileage != null ? v.nextServiceMileage : ""}">`, { name: "nextServiceMileageAboveCurrent" })}
+        <p class="form-hint">Tarihe 30 gün kala ya da bakıma 1.000 km kala araç kartında ve ana sayfada uyarı görürsünüz.</p>
+      </fieldset>
       ${guest ? presetPickerHtml(v ? v.imageUrl : "") : `<div class="field"><label>Araç Fotoğrafı</label>
         <div class="uploader">
           <div class="up-preview" id="vPreview"></div>
@@ -109,7 +124,8 @@ export async function vehicleForm(id, { admin = false, onSaved = () => {} } = {}
     onMount: () => { if (admin) wireCombo("vCust", searchOwners); if (guest) wirePresetPicker(); else wireUploader(v && v.imageUrl ? v.imageUrl : ""); },
     onOk: async () => {
       clearInvalid();
-      const payload = { plate: val("vPlate"), brand: val("vBrand"), model: val("vModel"), modelYear: numOrNull(val("vYear")), mileage: numOrNull(val("vKm")), imageUrl: val("vImageUrl") || null };
+      const payload = { plate: val("vPlate"), brand: val("vBrand"), model: val("vModel"), modelYear: numOrNull(val("vYear")), mileage: numOrNull(val("vKm")), imageUrl: val("vImageUrl") || null,
+        inspectionDate: val("vInsp") || null, nextServiceDate: val("vSvcDate") || null, nextServiceMileage: numOrNull(val("vSvcKm")) };
       if (admin) payload.customerId = numOrNull(val("vCust"));
       try {
         id ? await api("PUT", "/vehicles/" + id, payload) : await api("POST", "/vehicles", payload);

@@ -8,6 +8,7 @@ import com.beykent.servisrandevu.entity.AppUser;
 import com.beykent.servisrandevu.entity.Customer;
 import com.beykent.servisrandevu.entity.Mechanic;
 import com.beykent.servisrandevu.entity.ServiceAppointment;
+import com.beykent.servisrandevu.entity.Vehicle;
 import com.beykent.servisrandevu.enums.AppointmentStatus;
 import com.beykent.servisrandevu.enums.Role;
 import com.beykent.servisrandevu.exception.BusinessRuleException;
@@ -48,6 +49,10 @@ import java.util.Map;
 @Transactional(readOnly = true)
 @PreAuthorize("hasRole('ADMIN')")
 public class AdminServiceImpl implements AdminService {
+
+    /** "Yaklasan" muayene/bakim esigi (gun); arayuzdeki REMINDER_DAYS ile ayni. */
+    static final int REMINDER_DAYS = 30;
+    private static final int REMINDER_LIST_SIZE = 8;
 
     private final CustomerRepository customerRepository;
     private final VehicleRepository vehicleRepository;
@@ -117,6 +122,7 @@ public class AdminServiceImpl implements AdminService {
         load.sort(Comparator.comparingLong(AdminStatsResponse.MechanicLoad::getActiveAppointments).reversed());
 
         BigDecimal revenue = appointmentRepository.sumCompletedCost(monthStart, nextMonthStart);
+        List<AdminStatsResponse.VehicleReminder> reminders = vehicleReminders(today);
 
         return AdminStatsResponse.builder()
                 .customers(customerRepository.count())
@@ -130,7 +136,32 @@ public class AdminServiceImpl implements AdminService {
                 .monthCompletedRevenue(revenue == null ? BigDecimal.ZERO : revenue)
                 .todaySchedule(schedule)
                 .mechanicLoad(load)
+                .vehicleReminders(reminders.stream().limit(REMINDER_LIST_SIZE).toList())
+                .vehicleRemindersTotal(reminders.size())
                 .build();
+    }
+
+    /** Muayenesi/bakimi {@link #REMINDER_DAYS} gun icinde dolan (gecikmisler dahil) araclar, en yakin tarih once. */
+    private List<AdminStatsResponse.VehicleReminder> vehicleReminders(LocalDate today) {
+        LocalDate limit = today.plusDays(REMINDER_DAYS);
+        List<AdminStatsResponse.VehicleReminder> list = new ArrayList<>();
+        for (Vehicle v : vehicleRepository.findDueForReminder(limit)) {
+            LocalDate inspection = v.getInspectionDate();
+            LocalDate service = v.getNextServiceDate();
+            boolean inspectionFirst = inspection != null && !inspection.isAfter(limit)
+                    && (service == null || service.isAfter(limit) || !inspection.isAfter(service));
+            Customer c = v.getCustomer();
+            list.add(AdminStatsResponse.VehicleReminder.builder()
+                    .vehicleId(v.getId())
+                    .plate(v.getPlate())
+                    .customerName(c.getFirstName() + " " + c.getLastName())
+                    .customerPhone(c.getPhone())
+                    .kind(inspectionFirst ? "MUAYENE" : "BAKIM")
+                    .dueDate(inspectionFirst ? inspection : service)
+                    .build());
+        }
+        list.sort(Comparator.comparing(AdminStatsResponse.VehicleReminder::getDueDate));
+        return list;
     }
 
     @Override
@@ -167,6 +198,7 @@ public class AdminServiceImpl implements AdminService {
                 .createdAt(u.getCreatedAt())
                 .customerId(c != null ? c.getId() : null)
                 .customerName(c != null ? c.getFirstName() + " " + c.getLastName() : null)
+                .guest(u.isGuest())
                 .build();
     }
 }

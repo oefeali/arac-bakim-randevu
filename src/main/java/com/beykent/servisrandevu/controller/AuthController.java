@@ -2,6 +2,9 @@ package com.beykent.servisrandevu.controller;
 
 import com.beykent.servisrandevu.dto.request.ChangePasswordRequest;
 import com.beykent.servisrandevu.dto.request.DeleteAccountRequest;
+import com.beykent.servisrandevu.dto.request.ForgotPasswordRequest;
+import com.beykent.servisrandevu.dto.request.ResetPasswordRequest;
+import com.beykent.servisrandevu.service.PasswordRecoveryService;
 import com.beykent.servisrandevu.dto.request.LoginRequest;
 import com.beykent.servisrandevu.dto.request.ProfileUpdateRequest;
 import com.beykent.servisrandevu.dto.request.RegisterRequest;
@@ -28,6 +31,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.time.Duration;
+import java.util.Map;
 
 /**
  * Kayit, giris ve profil uc noktalari.
@@ -43,9 +47,12 @@ public class AuthController {
     private final RateLimiter rateLimiter;
     private final SecurityProperties security;
     private final GuestService guestService;
+    private final PasswordRecoveryService passwordRecovery;
 
     public AuthController(AuthService authService, ClientIpResolver clientIp,
-                          RateLimiter rateLimiter, SecurityProperties security, GuestService guestService) {
+                          RateLimiter rateLimiter, SecurityProperties security, GuestService guestService,
+                          PasswordRecoveryService passwordRecovery) {
+        this.passwordRecovery = passwordRecovery;
         this.guestService = guestService;
         this.authService = authService;
         this.clientIp = clientIp;
@@ -98,6 +105,24 @@ public class AuthController {
     @Operation(summary = "Hesabimi ve tum verilerimi kalici sil (KVKK). Parola gerekir; aktif randevu varsa silinemez.")
     public ResponseEntity<Void> deleteAccount(@Valid @RequestBody DeleteAccountRequest request) {
         authService.deleteAccount(request);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PostMapping("/password/forgot")
+    @SecurityRequirements
+    @Operation(summary = "Parolami unuttum: hesap varsa e-postaya tek kullanimlik baglanti gonderilir. Yanit her durumda aynidir (202).")
+    public ResponseEntity<Map<String, String>> forgotPassword(@Valid @RequestBody ForgotPasswordRequest request,
+                                                              HttpServletRequest http) {
+        passwordRecovery.requestReset(request.getEmail(), clientIp.resolve(http));
+        return ResponseEntity.status(HttpStatus.ACCEPTED).body(Map.of("message",
+                "Bu e-posta adresiyle kayıtlı bir hesap varsa parola sıfırlama bağlantısı gönderildi. Gelen kutunuzu kontrol edin."));
+    }
+
+    @PostMapping("/password/reset")
+    @SecurityRequirements
+    @Operation(summary = "E-postadaki jetonla yeni parola belirle (jeton 30 dk gecerli, tek kullanimlik)")
+    public ResponseEntity<Void> resetPassword(@Valid @RequestBody ResetPasswordRequest request, HttpServletRequest http) {
+        passwordRecovery.reset(request.getToken(), request.getNewPassword(), clientIp.resolve(http));
         return ResponseEntity.noContent().build();
     }
 

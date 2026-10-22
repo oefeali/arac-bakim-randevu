@@ -12,8 +12,7 @@ export async function renderPrivacy(target, { onBack } = {}) {
     : "servis yönetimiyle (iletişim bilgisi işletme tarafından yapılandırılır)";
   target.innerHTML = `
     <article class="legal">
-      ${onBack ? `<button class="btn btn-light btn-sm" id="privBack">${icon("left", 14)} Girişe dön</button>` : ""}
-      <span class="micro" style="display:block;margin-top:18px">Gizlilik</span>
+      ${onBack ? `<button class="btn btn-light btn-sm" id="privBack">${icon("left", 14)} Geri dön</button>` : ""}
       <h1>Gizlilik ve KVKK Aydınlatma Metni</h1>
       <p class="muted">6698 sayılı Kişisel Verilerin Korunması Kanunu (KVKK) kapsamında bilgilendirme.</p>
 

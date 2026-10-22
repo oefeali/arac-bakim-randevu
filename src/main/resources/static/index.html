@@ -7,7 +7,9 @@
   <title>AutoServis — Araç Servis Randevu</title>
   <link rel="icon" type="image/svg+xml" href="/img/favicon.svg" />
   <meta name="theme-color" content="#0a0a0a" />
-  <link rel="stylesheet" href="/css/styles.css?v=15" />
+  <link rel="preload" href="/fonts/archivo-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="/fonts/archivo-latin-ext-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="/css/styles.css?v=21" />
 </head>
 <body>
   <a class="skip-link" href="#content">Ana içeriğe geç</a>
@@ -24,6 +26,7 @@
         <span class="brand-name">AutoServis</span>
       </div>
       <nav class="nav" id="nav" aria-label="Ana menü"></nav>
+      <div class="nav-user" id="navUser"></div>
     </div>
   </header>
 
@@ -36,6 +39,6 @@
   <div id="modalRoot"></div>
   <div id="toastRoot" class="toast-root" aria-live="polite"></div>
   <noscript><p style="padding:40px;text-align:center">Bu uygulama JavaScript gerektirir.</p></noscript>
-  <script type="module" src="/js/main.js?v=15"></script>
+  <script type="module" src="/js/main.js?v=21"></script>
 </body>
 </html>
