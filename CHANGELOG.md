@@ -3,6 +3,16 @@
 All notable changes are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project
 uses [Semantic Versioning](https://semver.org/). *(Türkçe özet her sürümün başındadır.)*
 
+## [Unreleased]
+
+### Fixed
+- **Booking calendar:** the empty leading cells of the month grid (`.cal-day.empty`) also matched the generic empty-state rule `.empty`
+  (80 px padding), so the first week row was ~160 px tall. The padding is reset for calendar cells.
+
+### Docs
+- README screenshots retaken with the current UI; new ones for the landing page, guest Servis Paneli, weekly calendar, price breakdown /
+  extra-work approval and the maintenance reminder card.
+
 ## [1.5.0] — 2026-10-21
 
 **TR:** "Atölyenin gerçek zamanı" paketi: hizmete göre süre (bakım 2 saat, kaporta 2 iş günü) ve tüm dilimlerde kapasite / usta / araç
