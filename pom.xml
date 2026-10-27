@@ -24,7 +24,7 @@
     <properties>
         <!-- Proje genelinde Java 17 kullaniliyor -->
         <java.version>17</java.version>
-        <springdoc.version>2.9.1</springdoc.version>
+        <springdoc.version>2.10.0</springdoc.version>
         <!--
            Guvenlik yamalari: Spring Boot 3.5.16'nin yonettigi su kutuphanelerde bilinen aciklar (OSV/GHSA taramasi,
            bkz. docs/SECURITY_AUDIT.md) duzeltilmis surumlere sabitlendi. Boot kendi surumunu guncelleyince
